@@ -13,6 +13,8 @@ dist/*
 .screenshots/
 # 正式签名密钥库与口令：绝不入库，丢失无法恢复
 signing/
+signing.rar
+signing.zip
 *.jks
 
 # CMake / 编译产物

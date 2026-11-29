@@ -71,9 +71,9 @@ ApplicationWindow {
                     }
                     ToolButton {
                         text: qsTr("›")
-                        enabled: app.canGoNextMonth()
+                        enabled: app.canGoNextMonth
                         onClicked: {
-                            if (!app.canGoNextMonth()) return;
+                            if (!app.canGoNextMonth) return;
                             var y = app.currentYear;
                             var m = app.currentMonth + 1;
                             if (m > 12) { m = 1; y += 1; }
@@ -219,6 +219,7 @@ ApplicationWindow {
             property bool isNew: true
             property int row: -1
             property int selectedType: 0
+            property bool datePickerExpanded: false
 
             // 日期选择器：只选年月日，不输入时分；年份上限为今年，当月上限为今天
             readonly property var yearModel: (function() {
@@ -353,9 +354,19 @@ ApplicationWindow {
                     font.pixelSize: 13
                     Layout.topMargin: 12
                 }
-                RowLayout {
+                // 默认只显示所选日期；点击展开滚轮选择器，再点收起
+                Button {
+                    id: dateDisplay
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 150
+                    Layout.preferredHeight: 40
+                    // 直接内联表达式，随滚轮选择自动刷新
+                    text: pickerYear + "-" + two(pickerMonth) + "-" + two(selectedDay)
+                    onClicked: datePickerExpanded = !datePickerExpanded
+                }
+                RowLayout {
+                    visible: datePickerExpanded
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: datePickerExpanded ? 150 : 0
                     spacing: 2
                     Tumbler {
                         id: yearTumbler
@@ -1002,9 +1013,9 @@ ApplicationWindow {
                     }
                     ToolButton {
                         text: qsTr("›")
-                        enabled: app.canGoNextMonth()
+                        enabled: app.canGoNextMonth
                         onClicked: {
-                            if (!app.canGoNextMonth()) return;
+                            if (!app.canGoNextMonth) return;
                             var y = app.currentYear;
                             var m = app.currentMonth + 1;
                             if (m > 12) { m = 1; y += 1; }

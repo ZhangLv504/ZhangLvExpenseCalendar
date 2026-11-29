@@ -25,6 +25,8 @@ class AppController : public QObject
     Q_PROPERTY(int filterType READ filterType WRITE setFilterType NOTIFY filterChanged)
     Q_PROPERTY(QString searchKeyword READ searchKeyword WRITE setSearchKeyword NOTIFY filterChanged)
     Q_PROPERTY(bool filterActive READ filterActive NOTIFY filterChanged)
+    // 只读属性而非 Q_INVOKABLE 方法：绑定需要随月份变化自动刷新（QML 用 app.canGoNextMonth）
+    Q_PROPERTY(bool canGoNextMonth READ canGoNextMonth NOTIFY monthChanged)
     Q_PROPERTY(QString dbPath READ dbPath CONSTANT)
 
 public:
@@ -90,8 +92,8 @@ public:
     // transactionsOnDay(day) 返回当天账目 [{type,amountText,category,note,dateText}]。
     Q_INVOKABLE QVariantMap monthDailyMap() const;
     Q_INVOKABLE QVariantList transactionsOnDay(int day) const;
-    // 是否允许前进到下一月（不超过系统当前月）。
-    Q_INVOKABLE bool canGoNextMonth() const;
+    // 是否允许前进到下一月（不超过系统当前月）；作为只读属性供 QML 绑定。
+    bool canGoNextMonth() const;
 
     // 分类管理（写入 SQLite 持久化）
     // categoryDetails 返回 [{name, builtin}]，供管理页标注内置分类不可删

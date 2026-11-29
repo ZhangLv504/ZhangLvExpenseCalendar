@@ -12,6 +12,7 @@ APK 不入库，仅在本机 `dist/` 保留备份。本文件记录每个交付�
 | 0.6.0 | 6 | arm64-v8a | `zhanglv-expense-0.6.0-arm64-v8a-debug.apk` | `fb836c50c46cd1949bdaaa16f68c1fb696c2ed8005cf659960df86796aaa5999` | `v0.6.0` | M4.1：日历视图（按天看收支）、月份上限、编辑页日期间距；Debug 签名有效，约 25 MiB |
 | 0.7.0 | 7 | arm64-v8a | `zhanglv-expense-0.7.0-arm64-v8a-debug.apk` | `4c4f01a2ab9484e02fa6117f7ff4ab971c48976ffda834816b5569766552ddf8` | `v0.7.0` | M4.2：记账日期仅年月日 + 滚轮选择器，CSV 同步改日期；Debug 签名有效，约 24 MiB |
 | 1.0.0 | 8 | arm64-v8a | `zhanglv-expense-1.0.0-arm64-v8a-release.apk` | `9b5788f23b919e1c00c9d0d2bb92124afccca5f605db7fcb1d753b58d9dbe1ff` | `v1.0.0` | M5：正式签名（v2/v3，RSA-2048，证书指纹 533e05f4…）、完整备份/恢复；与旧版证书不同，必须卸载旧版并先导出备份，约 22 MiB |
+| 1.0.1 | 9 | arm64-v8a | `zhanglv-expense-1.0.1-arm64-v8a-release.apk` | `9c81eb2f1ae8b69e0b0a6a6c80647f22e8b190e7dc4a22352b5b0b3dc8c2a4c1` | `v1.0.1` | 反馈修复：日期默认显示当前、点击展开滚轮；修复月份导航右箭头状态不刷新；同证书可直接覆盖 1.0.0 |
 
 > x86_64 包仅用于模拟器验收（`build-android-x86_64/android-build/ZhangLvExpense.apk`），不列入交付清单。
 >
