@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQml
 
 ApplicationWindow {
     id: root
@@ -10,6 +11,510 @@ ApplicationWindow {
     minimumHeight: 560
     visible: true
     title: qsTr("掌律记账")
+
+    // 全局配色：冷调背景 + 靛蓝主色，支出珊瑚红、收入青绿，金额语义一眼可辨。
+    QtObject {
+        id: theme
+        readonly property color primary: "#4F6DB5"
+        readonly property color primaryDark: "#3A508B"
+        readonly property color primaryLight: "#EAF0FF"
+        readonly property color expense: "#E4675B"
+        readonly property color income: "#1FA37A"
+        readonly property color textMain: "#263445"
+        readonly property color textSub: "#8291A3"
+        readonly property color surface: "#FFFFFF"
+        readonly property color canvas: "#F3F6FB"
+        readonly property color line: "#E6EBF2"
+        readonly property int cardRadius: 14
+    }
+
+    palette: Palette {
+        accent: theme.primary
+        highlight: theme.primary
+        highlightedText: "#FFFFFF"
+        base: theme.surface
+        alternateBase: "#F7F9FC"
+        button: theme.surface
+        buttonText: theme.textMain
+        text: theme.textMain
+        placeholderText: theme.textSub
+        light: "#FFFFFF"
+        mid: theme.line
+        dark: theme.line
+        window: "transparent"
+        windowText: theme.textMain
+    }
+
+    background: Rectangle {
+        gradient: Gradient {
+            GradientStop { position: 0; color: "#F9FBFF" }
+            GradientStop { position: 1; color: "#E8EEF8" }
+        }
+    }
+
+    component AppToolBar: ToolBar {
+        background: Rectangle {
+            gradient: Gradient {
+                GradientStop { position: 0; color: theme.primary }
+                GradientStop { position: 1; color: theme.primaryDark }
+            }
+        }
+        palette.buttonText: "#FFFFFF"
+        palette.text: "#FFFFFF"
+    }
+
+    component HeaderButton: ToolButton {
+        id: headerBtn
+        palette.buttonText: "#FFFFFF"
+        opacity: enabled ? 1 : 0.45
+        background: Rectangle {
+            radius: 8
+            color: headerBtn.down ? "#33FFFFFF" : (headerBtn.hovered ? "#1AFFFFFF" : "transparent")
+        }
+    }
+
+    component PrimaryButton: Button {
+        palette.buttonText: "#FFFFFF"
+        background: Rectangle {
+            radius: 10
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#5A78C4" }
+                GradientStop { position: 1; color: "#3A508B" }
+            }
+        }
+    }
+
+    component AppCard: Rectangle {
+        color: theme.surface
+        radius: theme.cardRadius
+        border.color: theme.line
+        border.width: 1
+    }
+
+    component AppFieldBackground: Rectangle {
+        radius: 10
+        color: theme.surface
+        border.color: theme.line
+        border.width: 1
+    }
+
+    component AppTextField: TextField {
+        id: field
+        implicitHeight: 40
+        leftPadding: 12
+        rightPadding: 12
+        font.pixelSize: 14
+        color: theme.textMain
+        placeholderTextColor: theme.textSub
+        selectByMouse: true
+        background: Rectangle {
+            radius: 10
+            color: field.activeFocus ? "#FFFFFF" : "#FCFDFF"
+            border.color: field.activeFocus ? theme.primary : theme.line
+            border.width: field.activeFocus ? 2 : 1
+            Behavior on border.color { ColorAnimation { duration: 120 } }
+        }
+    }
+
+    component AppComboBox: ComboBox {
+        id: box
+        implicitHeight: 40
+        leftPadding: 12
+        rightPadding: 30
+        font.pixelSize: 14
+        indicator: Label {
+            text: "▾"
+            color: theme.primary
+            font.pixelSize: 14
+            x: box.width - width - box.rightPadding + 6
+            y: (box.height - height) / 2
+        }
+        background: Rectangle {
+            radius: 10
+            color: theme.surface
+            border.color: box.activeFocus || box.popup.visible ? theme.primary : theme.line
+            border.width: box.activeFocus || box.popup.visible ? 2 : 1
+            Behavior on border.color { ColorAnimation { duration: 120 } }
+        }
+        popup: Popup {
+            y: box.height + 2
+            width: box.width
+            implicitHeight: Math.min(contentItem.implicitHeight + 12, 260)
+            padding: 6
+            contentItem: ListView {
+                id: popupList
+                clip: true
+                model: box.model
+                implicitHeight: contentHeight
+                delegate: ItemDelegate {
+                    width: popupList.width
+                    height: 36
+                    highlighted: box.highlightedIndex === index
+                    contentItem: Label {
+                        text: modelData
+                        color: highlighted ? theme.primary : theme.textMain
+                        font.pixelSize: 14
+                        verticalAlignment: Text.AlignVCenter
+                        leftPadding: 10
+                    }
+                    background: Rectangle {
+                        radius: 6
+                        color: parent.highlighted ? theme.primaryLight : "transparent"
+                    }
+                }
+            }
+            background: Rectangle {
+                radius: 10
+                color: theme.surface
+                border.color: theme.line
+                border.width: 1
+            }
+        }
+    }
+
+    component AppRadioButton: RadioButton {
+        id: radio
+        implicitHeight: 34
+        spacing: 10
+        indicator: Rectangle {
+            x: radio.leftPadding
+            y: radio.height / 2 - height / 2
+            width: 18
+            height: 18
+            radius: 9
+            color: theme.surface
+            border.color: radio.checked ? theme.primary : theme.line
+            border.width: radio.checked ? 5 : 2
+            Behavior on border.color { ColorAnimation { duration: 120 } }
+        }
+        contentItem: Label {
+            text: radio.text
+            color: radio.checked ? theme.primary : theme.textMain
+            font.pixelSize: 14
+            font.bold: radio.checked
+            verticalAlignment: Text.AlignVCenter
+            leftPadding: radio.indicator.width + radio.spacing
+        }
+    }
+
+    component SecondaryButton: Button {
+        id: btn
+        implicitHeight: 38
+        leftPadding: 14
+        rightPadding: 14
+        font.pixelSize: 14
+        palette.buttonText: theme.primary
+        background: Rectangle {
+            radius: 10
+            color: btn.down ? theme.primaryLight : theme.surface
+            border.color: btn.activeFocus ? theme.primary : theme.line
+            border.width: 1
+        }
+    }
+
+    component LinkButton: ToolButton {
+        palette.buttonText: theme.primary
+        background: Rectangle { color: "transparent" }
+        font.pixelSize: 13
+    }
+
+    component AppListItem: ItemDelegate {
+        width: ListView.view.width
+        background: Rectangle {
+            color: parent.highlighted || parent.pressed ? theme.primaryLight : "transparent"
+        }
+    }
+
+    component AppTumbler: Tumbler {
+        delegate: ItemDelegate {
+            width: parent.width
+            height: 30
+            highlighted: Tumbler.highlightedIndex === index
+            contentItem: Label {
+                text: modelData
+                color: highlighted ? theme.primary : theme.textSub
+                font.pixelSize: highlighted ? 16 : 14
+                font.bold: highlighted
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
+            background: Rectangle {
+                radius: 8
+                color: parent.highlighted ? theme.primaryLight : "transparent"
+            }
+        }
+    }
+
+    component TrendChartCard: AppCard {
+        id: trendCard
+        property int chartType: 0
+        property var points: []
+        property string selectionText: ""
+
+        Layout.fillWidth: true
+        Layout.preferredHeight: 240
+        implicitHeight: 240
+
+        onPointsChanged: trendCanvas.requestPaint()
+        onChartTypeChanged: trendCanvas.requestPaint()
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 10
+            spacing: 6
+
+            RowLayout {
+                Layout.fillWidth: true
+                Label {
+                    text: chartType === 0 ? qsTr("近6个月支出总额") : qsTr("近6个月收入总额")
+                    font.pixelSize: 14
+                    font.bold: true
+                }
+                Item { Layout.fillWidth: true }
+                Label {
+                    text: selectionText
+                    color: chartType === 1 ? theme.income : theme.expense
+                    font.pixelSize: 12
+                    font.bold: true
+                }
+            }
+
+            Canvas {
+                id: trendCanvas
+                Layout.fillWidth: true
+                Layout.preferredHeight: 190
+                height: 190
+                contextType: "2d"
+                antialiasing: true
+
+                property real padLeft: 16
+                property real padRight: 16
+                property real padTop: 14
+                property real padBottom: 28
+                property color lineColor: chartType === 1 ? theme.income : theme.expense
+
+                onPaint: {
+                    var ctx = getContext("2d");
+                    ctx.clearRect(0, 0, width, height);
+                    var plotW = width - padLeft - padRight;
+                    var plotH = height - padTop - padBottom;
+
+                    ctx.strokeStyle = theme.line;
+                    ctx.lineWidth = 1;
+                    for (var g = 0; g <= 3; ++g) {
+                        var gy = padTop + plotH * g / 3;
+                        ctx.beginPath();
+                        ctx.moveTo(padLeft, gy);
+                        ctx.lineTo(width - padRight, gy);
+                        ctx.stroke();
+                    }
+
+                    var pts = trendCard.points;
+                    if (!pts || pts.length === 0) {
+                        ctx.fillStyle = theme.textSub;
+                        ctx.font = "12px sans-serif";
+                        ctx.textAlign = "center";
+                        ctx.fillText(qsTr("暂无趋势数据"), width / 2, height / 2);
+                        return;
+                    }
+
+                    var maxCents = 1;
+                    for (var m = 0; m < pts.length; ++m) {
+                        if (pts[m].cents > maxCents) maxCents = pts[m].cents;
+                    }
+                    maxCents = maxCents * 1.2;
+
+                    var xs = [], ys = [];
+                    for (var i = 0; i < pts.length; ++i) {
+                        xs.push(pts.length === 1 ? padLeft + plotW / 2
+                                                  : padLeft + plotW * i / (pts.length - 1));
+                        ys.push(padTop + plotH * (1 - pts[i].cents / maxCents));
+                    }
+
+                    var gradient = ctx.createLinearGradient(0, padTop, 0, padTop + plotH);
+                    gradient.addColorStop(0, chartType === 1
+                        ? "rgba(31,163,122,0.20)" : "rgba(228,103,91,0.20)");
+                    gradient.addColorStop(1, "rgba(255,255,255,0)");
+                    ctx.beginPath();
+                    ctx.moveTo(xs[0], padTop + plotH);
+                    for (var a = 0; a < xs.length; ++a) ctx.lineTo(xs[a], ys[a]);
+                    ctx.lineTo(xs[xs.length - 1], padTop + plotH);
+                    ctx.closePath();
+                    ctx.fillStyle = gradient;
+                    ctx.fill();
+
+                    ctx.beginPath();
+                    ctx.moveTo(xs[0], ys[0]);
+                    for (var b = 1; b < xs.length; ++b) ctx.lineTo(xs[b], ys[b]);
+                    ctx.strokeStyle = lineColor;
+                    ctx.lineWidth = 2.5;
+                    ctx.stroke();
+
+                    for (var k = 0; k < xs.length; ++k) {
+                        ctx.beginPath();
+                        ctx.arc(xs[k], ys[k], 3.5, 0, Math.PI * 2);
+                        ctx.fillStyle = "#FFFFFF";
+                        ctx.fill();
+                        ctx.strokeStyle = lineColor;
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                        ctx.textAlign = "center";
+                        ctx.fillStyle = theme.textSub;
+                        ctx.font = "10px sans-serif";
+                        ctx.fillText(pts[k].label, xs[k], height - 8);
+                        ctx.fillStyle = lineColor;
+                        ctx.font = "bold 9px sans-serif";
+                        ctx.fillText(pts[k].text, xs[k], Math.max(11, ys[k] - 8));
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: {
+                        var pts = trendCard.points;
+                        if (!pts || pts.length === 0) return;
+                        var plotW = trendCanvas.width - trendCanvas.padLeft - trendCanvas.padRight;
+                        var ratio = (mouse.x - trendCanvas.padLeft) / plotW;
+                        var idx = Math.round(ratio * (pts.length - 1));
+                        if (idx < 0) idx = 0;
+                        if (idx >= pts.length) idx = pts.length - 1;
+                        trendCard.selectionText = pts[idx].year + qsTr("年") + pts[idx].label
+                            + "  " + pts[idx].text;
+                    }
+                }
+            }
+        }
+    }
+
+    component CategoryPieCard: AppCard {
+        id: pieCard
+        property int chartType: 0
+        property var slices: []
+        property string totalText: ""
+
+        Layout.fillWidth: true
+        Layout.preferredHeight: 340
+        implicitHeight: 340
+
+        onSlicesChanged: pieCanvas.requestPaint()
+        onChartTypeChanged: pieCanvas.requestPaint()
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 10
+            spacing: 6
+
+            RowLayout {
+                Layout.fillWidth: true
+                Label {
+                    text: chartType === 0 ? qsTr("消费分类占比") : qsTr("收入分类占比")
+                    font.pixelSize: 14
+                    font.bold: true
+                }
+                Item { Layout.fillWidth: true }
+                Label {
+                    text: qsTr("合计 ") + totalText
+                    color: theme.textSub
+                    font.pixelSize: 12
+                }
+            }
+
+            Canvas {
+                id: pieCanvas
+                Layout.fillWidth: true
+                Layout.preferredHeight: 170
+                height: 170
+                contextType: "2d"
+                antialiasing: true
+
+                onPaint: {
+                    var ctx = getContext("2d");
+                    ctx.clearRect(0, 0, width, height);
+                    var cx = width / 2;
+                    var cy = height / 2;
+                    var r = Math.min(width * 0.38, height * 0.44);
+                    var inner = r * 0.58;
+                    var data = pieCard.slices;
+                    var total = 0;
+                    for (var i = 0; i < data.length; ++i) total += data[i].cents;
+
+                    if (total <= 0) {
+                        ctx.strokeStyle = theme.line;
+                        ctx.lineWidth = r - inner;
+                        ctx.beginPath();
+                        ctx.arc(cx, cy, (r + inner) / 2, 0, Math.PI * 2);
+                        ctx.stroke();
+                        ctx.fillStyle = theme.textSub;
+                        ctx.font = "12px sans-serif";
+                        ctx.textAlign = "center";
+                        ctx.fillText(qsTr("本月暂无分类数据"), cx, cy + 4);
+                        return;
+                    }
+
+                    var start = -Math.PI / 2;
+                    for (var j = 0; j < data.length; ++j) {
+                        var sweep = data[j].cents / total * Math.PI * 2;
+                        ctx.beginPath();
+                        ctx.arc(cx, cy, r, start, start + sweep);
+                        ctx.arc(cx, cy, inner, start + sweep, start, true);
+                        ctx.closePath();
+                        ctx.fillStyle = data[j].color;
+                        ctx.fill();
+                        ctx.strokeStyle = "#FFFFFF";
+                        ctx.lineWidth = 1.5;
+                        ctx.stroke();
+                        start += sweep;
+                    }
+
+                    ctx.textAlign = "center";
+                    ctx.fillStyle = theme.textMain;
+                    ctx.font = "11px sans-serif";
+                    ctx.fillText(qsTr("合计"), cx, cy - 6);
+                    ctx.fillStyle = chartType === 1 ? theme.income : theme.expense;
+                    ctx.font = "bold 14px sans-serif";
+                    ctx.fillText(totalText, cx, cy + 12);
+                }
+            }
+
+            GridLayout {
+                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignTop
+                Layout.topMargin: 4
+                columns: width > 340 ? 2 : 1
+                rowSpacing: 4
+                columnSpacing: 12
+                Repeater {
+                    model: pieCard.slices
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+                        Rectangle {
+                            Layout.preferredWidth: 10
+                            Layout.preferredHeight: 10
+                            radius: 3
+                            color: modelData.color
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            text: modelData.category
+                            font.pixelSize: 11
+                            elide: Text.ElideRight
+                        }
+                        Label {
+                            text: modelData.percent + "%"
+                            color: theme.textSub
+                            font.pixelSize: 10
+                        }
+                        Label {
+                            text: modelData.amountText
+                            font.pixelSize: 11
+                            font.bold: true
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     StackView {
         id: stack
@@ -28,7 +533,7 @@ ApplicationWindow {
         padding: 10
         color: "#FFFFFF"
         font.pixelSize: 13
-        background: Rectangle { color: "#333333"; radius: 4 }
+        background: Rectangle { color: "#263445"; radius: 10 }
     }
     Timer {
         id: toastTimer
@@ -48,10 +553,11 @@ ApplicationWindow {
     Component {
         id: listPage
         Page {
-            header: ToolBar {
+            background: Rectangle { color: "transparent" }
+            header: AppToolBar {
                 RowLayout {
                     anchors.fill: parent
-                    ToolButton {
+                    HeaderButton {
                         text: qsTr("‹")
                         enabled: app.currentMonth > 1 || app.currentYear > 2000
                         onClicked: {
@@ -69,7 +575,7 @@ ApplicationWindow {
                         font.pixelSize: 18
                         font.bold: true
                     }
-                    ToolButton {
+                    HeaderButton {
                         text: qsTr("›")
                         enabled: app.canGoNextMonth
                         onClicked: {
@@ -81,19 +587,19 @@ ApplicationWindow {
                             app.currentMonth = m;
                         }
                     }
-                    ToolButton {
+                    HeaderButton {
                         text: qsTr("日历")
                         onClicked: stack.push(calendarPage)
                     }
-                    ToolButton {
+                    HeaderButton {
                         text: qsTr("导出")
                         onClicked: app.exportMonthCsv(app.currentYear, app.currentMonth)
                     }
-                    ToolButton {
+                    HeaderButton {
                         text: qsTr("备份")
                         onClicked: stack.push(backupPage)
                     }
-                    ToolButton {
+                    HeaderButton {
                         text: qsTr("分类")
                         onClicked: stack.push(categoryPage)
                     }
@@ -107,21 +613,39 @@ ApplicationWindow {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    color: "#F5F5F5"
-                    radius: 8
-                    height: 76
+                    Layout.preferredHeight: 112
+                    radius: 16
+                    clip: true
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "#5A78C4" }
+                        GradientStop { position: 1; color: "#3A508B" }
+                    }
+                    Rectangle {
+                        width: 150
+                        height: 150
+                        radius: 75
+                        color: "#22FFFFFF"
+                        anchors.right: parent.right
+                        anchors.rightMargin: -40
+                        anchors.top: parent.top
+                        anchors.topMargin: -70
+                    }
                     RowLayout {
                         anchors.fill: parent
-                        anchors.margins: 10
+                        anchors.margins: 16
+                        spacing: 12
                         ColumnLayout {
                             Layout.fillWidth: true
-                            Label { text: qsTr("收入"); color: "#666"; font.pixelSize: 13 }
-                            Label { text: app.monthIncomeText; color: "#C62828"; font.pixelSize: 20; font.bold: true }
+                            spacing: 4
+                            Label { text: qsTr("本月收入"); color: "#D7E3FF"; font.pixelSize: 12 }
+                            Label { text: app.monthIncomeText; color: "#FFFFFF"; font.pixelSize: 22; font.bold: true }
                         }
+                        Rectangle { width: 1; height: 46; color: "#55FFFFFF" }
                         ColumnLayout {
                             Layout.fillWidth: true
-                            Label { text: qsTr("支出"); color: "#666"; font.pixelSize: 13 }
-                            Label { text: app.monthExpenseText; color: "#2E7D32"; font.pixelSize: 20; font.bold: true }
+                            spacing: 4
+                            Label { text: qsTr("本月支出"); color: "#FFD9D4"; font.pixelSize: 12 }
+                            Label { text: app.monthExpenseText; color: "#FFFFFF"; font.pixelSize: 22; font.bold: true }
                         }
                     }
                 }
@@ -129,13 +653,13 @@ ApplicationWindow {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
-                    ComboBox {
+                    AppComboBox {
                         id: typeFilter
                         Layout.preferredWidth: 104
                         model: [qsTr("全部"), qsTr("支出"), qsTr("收入")]
                         onActivated: app.filterType = currentIndex - 1
                     }
-                    TextField {
+                    AppTextField {
                         id: searchField
                         Layout.fillWidth: true
                         placeholderText: qsTr("搜索分类或备注")
@@ -149,11 +673,16 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         text: qsTr("明细")
                         font.pixelSize: 14
-                        color: "#888"
+                        font.bold: true
+                        color: theme.textMain
                     }
-                    ToolButton {
+                    LinkButton {
                         text: qsTr("分类统计 ›")
                         onClicked: stack.push(statsPage)
+                    }
+                    LinkButton {
+                        text: qsTr("图表 ›")
+                        onClicked: stack.push(chartsPage)
                     }
                 }
 
@@ -165,28 +694,63 @@ ApplicationWindow {
                         anchors.fill: parent
                         clip: true
                         model: app.model
-                        delegate: ItemDelegate {
+                        delegate: Item {
                             width: ListView.view.width
-                            height: 62
-                            onClicked: stack.push(editPage, { isNew: false, row: model.index })
+                            height: 72
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.topMargin: 2
+                                anchors.bottomMargin: 2
+                                radius: 12
+                                color: theme.surface
+                                border.color: theme.line
+                                border.width: 1
+                            }
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.margins: 8
+                                anchors.margins: 10
+                                spacing: 10
+                                Rectangle {
+                                    Layout.preferredWidth: 38
+                                    Layout.preferredHeight: 38
+                                    radius: 19
+                                    color: model.txType === 1 ? "#E4F5EE" : "#FDEDEB"
+                                    Label {
+                                        anchors.centerIn: parent
+                                        text: model.txType === 1 ? "+" : "−"
+                                        color: model.txType === 1 ? theme.income : theme.expense
+                                        font.pixelSize: 20
+                                        font.bold: true
+                                    }
+                                }
                                 ColumnLayout {
                                     Layout.fillWidth: true
-                                    Label { text: model.category; font.pixelSize: 15 }
+                                    spacing: 2
+                                    Label {
+                                        text: model.category
+                                        font.pixelSize: 15
+                                        font.bold: true
+                                        color: theme.textMain
+                                    }
                                     Label {
                                         text: (model.note ? model.note + "  " : "") + model.timeText
                                         font.pixelSize: 11
-                                        color: "#999"
+                                        color: theme.textSub
+                                        elide: Text.ElideRight
                                     }
                                 }
                                 Label {
+                                    Layout.preferredWidth: 104
+                                    horizontalAlignment: Text.AlignRight
                                     text: (model.txType === 1 ? "+" : "-") + model.amountText
-                                    color: model.txType === 1 ? "#C62828" : "#2E7D32"
+                                    color: model.txType === 1 ? theme.income : theme.expense
                                     font.pixelSize: 16
                                     font.bold: true
                                 }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: stack.push(editPage, { isNew: false, row: model.index })
                             }
                         }
                     }
@@ -194,7 +758,7 @@ ApplicationWindow {
                         anchors.centerIn: parent
                         visible: app.model.count === 0
                         text: app.filterActive ? qsTr("没有符合条件的账目") : qsTr("本月还没有账目")
-                        color: "#AAA"
+                        color: theme.textSub
                     }
                 }
             }
@@ -203,10 +767,17 @@ ApplicationWindow {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 anchors.margins: 20
-                width: 116
-                height: 48
+                width: 124
+                height: 50
                 text: qsTr("+ 记一笔")
-                highlighted: true
+                palette.buttonText: "#FFFFFF"
+                background: Rectangle {
+                    radius: 25
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "#5A78C4" }
+                        GradientStop { position: 1; color: "#3A508B" }
+                    }
+                }
                 onClicked: stack.push(editPage, { isNew: true, row: -1 })
             }
         }
@@ -216,6 +787,7 @@ ApplicationWindow {
     Component {
         id: editPage
         Page {
+            background: Rectangle { color: "transparent" }
             property bool isNew: true
             property int row: -1
             property int selectedType: 0
@@ -294,10 +866,10 @@ ApplicationWindow {
                 errorLabel.text = "";
             }
 
-            header: ToolBar {
+            header: AppToolBar {
                 RowLayout {
                     anchors.fill: parent
-                    ToolButton {
+                    HeaderButton {
                         text: qsTr("‹ 返回")
                         onClicked: stack.pop()
                     }
@@ -319,13 +891,13 @@ ApplicationWindow {
                 RowLayout {
                     Layout.fillWidth: true
                     ButtonGroup { id: typeGroup }
-                    RadioButton {
+                    AppRadioButton {
                         id: expenseRadio
                         text: qsTr("支出")
                         ButtonGroup.group: typeGroup
                         onCheckedChanged: if (checked) applyType(0)
                     }
-                    RadioButton {
+                    AppRadioButton {
                         id: incomeRadio
                         text: qsTr("收入")
                         ButtonGroup.group: typeGroup
@@ -333,15 +905,15 @@ ApplicationWindow {
                     }
                 }
 
-                Label { text: qsTr("分类"); color: "#888"; font.pixelSize: 13 }
-                ComboBox {
+                Label { text: qsTr("分类"); color: theme.textSub; font.pixelSize: 13 }
+                AppComboBox {
                     id: categoryCombo
                     Layout.fillWidth: true
                     model: app.expenseCategories()
                 }
 
-                Label { text: qsTr("金额"); color: "#888"; font.pixelSize: 13 }
-                TextField {
+                Label { text: qsTr("金额"); color: theme.textSub; font.pixelSize: 13 }
+                AppTextField {
                     id: amountField
                     Layout.fillWidth: true
                     placeholderText: qsTr("如 12.34")
@@ -350,12 +922,12 @@ ApplicationWindow {
 
                 Label {
                     text: qsTr("日期")
-                    color: "#888"
+                    color: theme.textSub
                     font.pixelSize: 13
                     Layout.topMargin: 12
                 }
                 // 默认只显示所选日期；点击展开滚轮选择器，再点收起
-                Button {
+                SecondaryButton {
                     id: dateDisplay
                     Layout.fillWidth: true
                     Layout.preferredHeight: 40
@@ -368,7 +940,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Layout.preferredHeight: datePickerExpanded ? 150 : 0
                     spacing: 2
-                    Tumbler {
+                    AppTumbler {
                         id: yearTumbler
                         Layout.fillWidth: true
                         Layout.preferredWidth: 120
@@ -379,8 +951,8 @@ ApplicationWindow {
                         font.pixelSize: 16
                         onCurrentIndexChanged: rebuildDays()
                     }
-                    Label { text: qsTr("年"); color: "#888"; font.pixelSize: 12 }
-                    Tumbler {
+                    Label { text: qsTr("年"); color: theme.textSub; font.pixelSize: 12 }
+                    AppTumbler {
                         id: monthTumbler
                         Layout.preferredWidth: 56
                         Layout.fillHeight: true
@@ -390,8 +962,8 @@ ApplicationWindow {
                         font.pixelSize: 16
                         onCurrentIndexChanged: rebuildDays()
                     }
-                    Label { text: qsTr("月"); color: "#888"; font.pixelSize: 12 }
-                    Tumbler {
+                    Label { text: qsTr("月"); color: theme.textSub; font.pixelSize: 12 }
+                    AppTumbler {
                         id: dayTumbler
                         Layout.preferredWidth: 56
                         Layout.fillHeight: true
@@ -400,11 +972,11 @@ ApplicationWindow {
                         font.pixelSize: 16
                         onCurrentIndexChanged: selectedDay = currentIndex + 1
                     }
-                    Label { text: qsTr("日"); color: "#888"; font.pixelSize: 12 }
+                    Label { text: qsTr("日"); color: theme.textSub; font.pixelSize: 12 }
                 }
 
-                Label { text: qsTr("备注"); color: "#888"; font.pixelSize: 13 }
-                TextField {
+                Label { text: qsTr("备注"); color: theme.textSub; font.pixelSize: 13 }
+                AppTextField {
                     id: noteField
                     Layout.fillWidth: true
                     placeholderText: qsTr("可选")
@@ -412,7 +984,7 @@ ApplicationWindow {
 
                 Label {
                     id: errorLabel
-                    color: "#C62828"
+                    color: theme.expense
                     font.pixelSize: 12
                     visible: text.length > 0
                 }
@@ -421,15 +993,14 @@ ApplicationWindow {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Button {
+                    SecondaryButton {
                         visible: !isNew
                         text: qsTr("删除")
                         onClicked: stack.push(confirmDeletePage, { row: row })
                     }
-                    Button {
+                    PrimaryButton {
                         Layout.fillWidth: true
                         text: qsTr("保存")
-                        highlighted: true
                         onClicked: {
                             var cat = categoryCombo.currentText;
                             var dateText = pickedDateText();
@@ -449,10 +1020,11 @@ ApplicationWindow {
     Component {
         id: backupPage
         Page {
-            header: ToolBar {
+            background: Rectangle { color: "transparent" }
+            header: AppToolBar {
                 RowLayout {
                     anchors.fill: parent
-                    ToolButton {
+                    HeaderButton {
                         text: qsTr("‹ 返回")
                         onClicked: stack.pop()
                     }
@@ -477,12 +1049,12 @@ ApplicationWindow {
                     font.pixelSize: 13
                     wrapMode: Text.Wrap
                 }
-                Button {
+                SecondaryButton {
                     Layout.fillWidth: true
                     text: qsTr("导出完整备份")
                     onClicked: app.exportFullBackup()
                 }
-                Button {
+                SecondaryButton {
                     Layout.fillWidth: true
                     text: qsTr("从备份恢复")
                     onClicked: stack.push(confirmRestorePage)
@@ -490,7 +1062,7 @@ ApplicationWindow {
                 Label {
                     Layout.fillWidth: true
                     text: qsTr("提示：恢复会清空当前账本并整体替换。升级安装新签名版本前，请先导出备份。")
-                    color: "#C62828"
+                    color: theme.expense
                     font.pixelSize: 12
                     wrapMode: Text.Wrap
                 }
@@ -503,7 +1075,8 @@ ApplicationWindow {
     Component {
         id: confirmRestorePage
         Page {
-            header: ToolBar {
+            background: Rectangle { color: "transparent" }
+            header: AppToolBar {
                 Label {
                     anchors.centerIn: parent
                     text: qsTr("确认恢复")
@@ -523,10 +1096,9 @@ ApplicationWindow {
                 }
                 RowLayout {
                     Layout.alignment: Qt.AlignHCenter
-                    Button { text: qsTr("取消"); onClicked: stack.pop() }
-                    Button {
+                    SecondaryButton { text: qsTr("取消"); onClicked: stack.pop() }
+                    PrimaryButton {
                         text: qsTr("选择文件并恢复")
-                        highlighted: true
                         onClicked: {
                             var msg = app.importFullBackup();
                             if (!msg) {
@@ -545,8 +1117,9 @@ ApplicationWindow {
     Component {
         id: confirmDeletePage
         Page {
+            background: Rectangle { color: "transparent" }
             property int row: -1
-            header: ToolBar {
+            header: AppToolBar {
                 Label {
                     anchors.centerIn: parent
                     text: qsTr("确认删除")
@@ -563,11 +1136,11 @@ ApplicationWindow {
                 }
                 RowLayout {
                     Layout.alignment: Qt.AlignHCenter
-                    Button {
+                    SecondaryButton {
                         text: qsTr("取消")
                         onClicked: stack.pop()
                     }
-                    Button {
+                    SecondaryButton {
                         text: qsTr("确认删除")
                         onClicked: {
                             var msg = app.deleteRecord(row);
@@ -583,7 +1156,7 @@ ApplicationWindow {
                 }
                 Label {
                     id: errorText
-                    color: "#C62828"
+                    color: theme.expense
                     font.pixelSize: 12
                     visible: text.length > 0
                 }
@@ -595,12 +1168,13 @@ ApplicationWindow {
     Component {
         id: categoryPage
         Page {
+            background: Rectangle { color: "transparent" }
             property int editingType: 0
 
-            header: ToolBar {
+            header: AppToolBar {
                 RowLayout {
                     anchors.fill: parent
-                    ToolButton {
+                    HeaderButton {
                         text: qsTr("‹ 返回")
                         onClicked: stack.pop()
                     }
@@ -644,14 +1218,14 @@ ApplicationWindow {
                 RowLayout {
                     Layout.fillWidth: true
                     ButtonGroup { id: catTypeGroup }
-                    RadioButton {
+                    AppRadioButton {
                         id: catExpense
                         text: qsTr("支出分类")
                         checked: true
                         ButtonGroup.group: catTypeGroup
                         onCheckedChanged: if (checked) { editingType = 0; catLayout.reloadCategories() }
                     }
-                    RadioButton {
+                    AppRadioButton {
                         text: qsTr("收入分类")
                         ButtonGroup.group: catTypeGroup
                         onCheckedChanged: if (checked) { editingType = 1; catLayout.reloadCategories() }
@@ -663,7 +1237,7 @@ ApplicationWindow {
                     Layout.fillHeight: true
                     clip: true
                     model: ListModel { id: catModel }
-                    delegate: ItemDelegate {
+                    delegate: AppListItem {
                         width: ListView.view.width
                         height: 50
                         RowLayout {
@@ -676,10 +1250,10 @@ ApplicationWindow {
                             }
                             Label {
                                 text: model.builtin ? qsTr("内置") : ""
-                                color: "#999"
+                                color: theme.textSub
                                 font.pixelSize: 11
                             }
-                            Button {
+                            SecondaryButton {
                                 text: qsTr("删除")
                                 enabled: !model.builtin
                                 onClicked: app.removeCategory(editingType, model.name)
@@ -690,13 +1264,13 @@ ApplicationWindow {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    TextField {
+                    AppTextField {
                         id: newCatField
                         Layout.fillWidth: true
                         placeholderText: qsTr("新分类名称")
                         onAccepted: catLayout.addNewCategory()
                     }
-                    Button {
+                    SecondaryButton {
                         text: qsTr("添加")
                         onClicked: catLayout.addNewCategory()
                     }
@@ -704,7 +1278,7 @@ ApplicationWindow {
 
                 Label {
                     id: catError
-                    color: "#C62828"
+                    color: theme.expense
                     font.pixelSize: 12
                     visible: text.length > 0
                 }
@@ -716,11 +1290,20 @@ ApplicationWindow {
     Component {
         id: statsPage
         Page {
+            background: Rectangle { color: "transparent" }
             property int statsType: 0
+            property var pieSlices: []
+            property var trendPoints: []
+            property string trendSelectionText: ""
+            readonly property var chartColors: [
+                "#5C6BC0", "#26A69A", "#EF5350", "#FFA726", "#7E57C2",
+                "#42A5F5", "#66BB6A", "#EC407A", "#8D6E63", "#9CCC65"
+            ]
 
             function reload() {
                 var details = app.monthCategoryStats(statsType);
                 statsModel.clear();
+                var slices = [];
                 var cnt = 0;
                 for (var i = 0; i < details.length; ++i) {
                     statsModel.append({
@@ -729,8 +1312,31 @@ ApplicationWindow {
                         count: details[i].count,
                         percent: details[i].percent
                     });
+                    slices.push({
+                        category: details[i].category,
+                        cents: details[i].amountCents,
+                        amountText: details[i].amountText,
+                        percent: details[i].percent,
+                        color: chartColors[i % chartColors.length]
+                    });
                     cnt += details[i].count;
                 }
+                pieSlices = slices;
+
+                var series = app.monthTotalsSeries(6);
+                var points = [];
+                for (var j = 0; j < series.length; ++j) {
+                    points.push({
+                        year: series[j].year,
+                        label: series[j].label,
+                        cents: statsType === 1 ? series[j].incomeCents : series[j].expenseCents,
+                        text: statsType === 1 ? series[j].incomeText : series[j].expenseText
+                    });
+                }
+                trendPoints = points;
+                var latest = points.length > 0 ? points[points.length - 1] : null;
+                trendSelectionText = latest ? latest.year + qsTr("年") + latest.label + "  " + latest.text : "";
+
                 totalLabel.text = app.monthTotalText(statsType);
                 countLabel.text = qsTr("共 ") + cnt + qsTr(" 笔");
                 balanceLabel.text = qsTr("结余 ") + app.monthBalanceText();
@@ -743,15 +1349,15 @@ ApplicationWindow {
                 var info = app.budgetInfo(statsType);
                 budgetInput.text = info.budgetText;
                 budgetHint.text = info.hint;
-                budgetHint.color = info.over ? "#C62828"
-                    : (info.budgetText === "" ? "#999999" : "#2E7D32");
+                budgetHint.color = info.over ? theme.expense
+                    : (info.budgetText === "" ? theme.textSub : theme.income);
                 budgetBarFill.width = budgetBar.width * Math.min(100, info.percent) / 100;
             }
 
-            header: ToolBar {
+            header: AppToolBar {
                 RowLayout {
                     anchors.fill: parent
-                    ToolButton {
+                    HeaderButton {
                         text: qsTr("‹ 返回")
                         onClicked: stack.pop()
                     }
@@ -762,24 +1368,37 @@ ApplicationWindow {
                         font.pixelSize: 18
                         font.bold: true
                     }
+                    HeaderButton {
+                        text: qsTr("图表 ›")
+                        onClicked: stack.push(chartsPage)
+                    }
                 }
             }
 
-            ColumnLayout {
+            Flickable {
+                id: statsFlick
                 anchors.fill: parent
                 anchors.margins: 12
-                spacing: 10
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                contentWidth: width
+                contentHeight: statsContent.implicitHeight + 4
+
+                ColumnLayout {
+                    id: statsContent
+                    width: statsFlick.width
+                    spacing: 10
 
                 RowLayout {
                     Layout.fillWidth: true
                     ButtonGroup { id: statsTypeGroup }
-                    RadioButton {
+                    AppRadioButton {
                         text: qsTr("支出统计")
                         checked: true
                         ButtonGroup.group: statsTypeGroup
                         onCheckedChanged: if (checked) { statsType = 0; reload() }
                     }
-                    RadioButton {
+                    AppRadioButton {
                         text: qsTr("收入统计")
                         ButtonGroup.group: statsTypeGroup
                         onCheckedChanged: if (checked) { statsType = 1; reload() }
@@ -788,7 +1407,7 @@ ApplicationWindow {
 
                 Label {
                     text: app.currentYear + qsTr("年") + app.currentMonth + qsTr("月")
-                    color: "#888"
+                    color: theme.textSub
                     font.pixelSize: 13
                 }
 
@@ -798,11 +1417,11 @@ ApplicationWindow {
                         id: totalLabel
                         font.pixelSize: 24
                         font.bold: true
-                        color: statsType === 1 ? "#C62828" : "#2E7D32"
+                        color: statsType === 1 ? theme.income : theme.expense
                     }
                     Label {
                         id: countLabel
-                        color: "#999"
+                        color: theme.textSub
                         font.pixelSize: 12
                     }
                 }
@@ -823,13 +1442,9 @@ ApplicationWindow {
                     }
                 }
 
-                Rectangle {
+                AppCard {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 128
-                    color: "#FAFAFA"
-                    radius: 6
-                    border.color: "#EEEEEE"
-                    border.width: 1
+                    Layout.preferredHeight: 132
                     ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: 8
@@ -847,7 +1462,7 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 8
                             radius: 4
-                            color: "#EEEEEE"
+                            color: theme.line
                             Rectangle {
                                 id: budgetBarFill
                                 height: parent.height
@@ -864,14 +1479,14 @@ ApplicationWindow {
                         }
                         RowLayout {
                             Layout.fillWidth: true
-                            TextField {
+                            AppTextField {
                                 id: budgetInput
                                 Layout.fillWidth: true
                                 placeholderText: qsTr("本月预算（元），留空清除")
                                 inputMethodHints: Qt.ImhFormattedNumbersOnly
-                                onAccepted: applyBudget()
+                                        onAccepted: applyBudget()
                             }
-                            Button {
+                            SecondaryButton {
                                 text: qsTr("设置")
                                 onClicked: applyBudget()
                             }
@@ -888,9 +1503,24 @@ ApplicationWindow {
                     }
                 }
 
+                TrendChartCard {
+                    chartType: statsType
+                    points: trendPoints
+                    selectionText: trendSelectionText
+                }
+
+                CategoryPieCard {
+                    chartType: statsType
+                    slices: pieSlices
+                    totalText: app.monthTotalText(statsType)
+                }
+
                 Item {
+                    property int listHeight: statsModel.count > 0
+                        ? Math.min(360, statsModel.count * 56 + 8) : 80
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
+                    Layout.preferredHeight: listHeight
+                    implicitHeight: listHeight
                     ListView {
                         id: statsList
                         anchors.fill: parent
@@ -908,20 +1538,22 @@ ApplicationWindow {
                                 }
                                 Label {
                                     text: model.count + qsTr(" 笔")
-                                    color: "#999"
+                                    color: theme.textSub
                                     font.pixelSize: 12
                                 }
                                 Label {
+                                    Layout.preferredWidth: 96
+                                    horizontalAlignment: Text.AlignRight
                                     text: model.amountText
                                     font.pixelSize: 15
                                     font.bold: true
-                                    color: statsType === 1 ? "#C62828" : "#2E7D32"
+                                    color: statsType === 1 ? theme.income : theme.expense
                                 }
                                 Label {
                                     Layout.preferredWidth: 44
                                     horizontalAlignment: Qt.AlignRight
                                     text: model.percent + "%"
-                                    color: "#999"
+                                    color: theme.textSub
                                     font.pixelSize: 12
                                 }
                             }
@@ -929,12 +1561,13 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 height: 6
                                 radius: 3
-                                color: "#EEEEEE"
+                                color: theme.line
                                 Rectangle {
                                     width: parent.width * Math.min(100, model.percent) / 100
                                     height: parent.height
                                     radius: 3
-                                    color: statsType === 1 ? "#EF9A9A" : "#A5D6A7"
+                                    opacity: 0.55
+                                    color: statsType === 1 ? theme.income : theme.expense
                                 }
                             }
                         }
@@ -943,8 +1576,9 @@ ApplicationWindow {
                         anchors.centerIn: parent
                         visible: statsModel.count === 0
                         text: qsTr("本月暂无可统计的数据")
-                        color: "#AAA"
+                        color: theme.textSub
                     }
+                }
                 }
             }
 
@@ -952,10 +1586,376 @@ ApplicationWindow {
         }
     }
 
+    // 统计图：近 6 个月总额折线图 + 当月分类占比环形饼图
+    Component {
+        id: chartsPage
+        Page {
+            background: Rectangle { color: "transparent" }
+            property int chartType: 0
+            property var pieSlices: []
+            property var trendPoints: []
+            property string trendSelectionLabel: ""
+            readonly property var chartColors: [
+                "#5C6BC0", "#26A69A", "#EF5350", "#FFA726", "#7E57C2",
+                "#42A5F5", "#66BB6A", "#EC407A", "#8D6E63", "#9CCC65"
+            ]
+
+            // 金额全部来自 C++：分用于图形坐标，元字符串用于文字标注，QML 不做金额运算。
+            function reload() {
+                var details = app.monthCategoryStats(chartType);
+                var slices = [];
+                for (var i = 0; i < details.length; ++i) {
+                    slices.push({
+                        category: details[i].category,
+                        cents: details[i].amountCents,
+                        amountText: details[i].amountText,
+                        percent: details[i].percent,
+                        color: chartColors[i % chartColors.length]
+                    });
+                }
+                pieSlices = slices;
+                pieCanvas.requestPaint();
+
+                var series = app.monthTotalsSeries(6);
+                var points = [];
+                for (var j = 0; j < series.length; ++j) {
+                    points.push({
+                        year: series[j].year,
+                        label: series[j].label,
+                        cents: chartType === 1 ? series[j].incomeCents : series[j].expenseCents,
+                        text: chartType === 1 ? series[j].incomeText : series[j].expenseText
+                    });
+                }
+                trendPoints = points;
+                var latest = trendPoints.length > 0 ? trendPoints[trendPoints.length - 1] : null;
+                trendSelectionLabel = latest ? latest.year + qsTr("年") + latest.label + "  " + latest.text : "";
+                trendCanvas.requestPaint();
+            }
+
+            header: AppToolBar {
+                RowLayout {
+                    anchors.fill: parent
+                    HeaderButton {
+                        text: qsTr("‹ 返回")
+                        onClicked: stack.pop()
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        horizontalAlignment: Qt.AlignHCenter
+                        text: qsTr("统计图表")
+                        font.pixelSize: 18
+                        font.bold: true
+                    }
+                }
+            }
+
+            Flickable {
+                id: chartsFlick
+                anchors.fill: parent
+                anchors.margins: 12
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                contentWidth: width
+                contentHeight: chartsContent.implicitHeight + 4
+
+                ColumnLayout {
+                    id: chartsContent
+                    width: chartsFlick.width
+                    spacing: 10
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        ButtonGroup { id: chartTypeGroup }
+                        AppRadioButton {
+                            text: qsTr("支出")
+                            checked: true
+                            ButtonGroup.group: chartTypeGroup
+                            onCheckedChanged: if (checked) { chartType = 0; reload() }
+                        }
+                        AppRadioButton {
+                            text: qsTr("收入")
+                            ButtonGroup.group: chartTypeGroup
+                            onCheckedChanged: if (checked) { chartType = 1; reload() }
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Qt.AlignRight
+                            text: app.currentYear + qsTr("年") + app.currentMonth + qsTr("月")
+                            color: theme.textSub
+                            font.pixelSize: 12
+                        }
+                    }
+
+                    AppCard {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 240
+                        implicitHeight: 240
+
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 10
+                            spacing: 6
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Label {
+                                    text: chartType === 0 ? qsTr("近6个月支出总额") : qsTr("近6个月收入总额")
+                                    font.pixelSize: 14
+                                    font.bold: true
+                                }
+                                Item { Layout.fillWidth: true }
+                                Label {
+                                    text: trendSelectionLabel
+                                    color: chartType === 1 ? theme.income : theme.expense
+                                    font.pixelSize: 12
+                                    font.bold: true
+                                }
+                            }
+
+                            Canvas {
+                                id: trendCanvas
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 190
+                                height: 190
+                                contextType: "2d"
+                                antialiasing: true
+
+                                property real padLeft: 16
+                                property real padRight: 16
+                                property real padTop: 14
+                                property real padBottom: 28
+                                property color lineColor: chartType === 1 ? theme.income : theme.expense
+
+                                onPaint: {
+                                    var ctx = getContext("2d");
+                                    ctx.clearRect(0, 0, width, height);
+                                    var plotW = width - padLeft - padRight;
+                                    var plotH = height - padTop - padBottom;
+
+                                    ctx.strokeStyle = theme.line;
+                                    ctx.lineWidth = 1;
+                                    for (var g = 0; g <= 3; ++g) {
+                                        var gy = padTop + plotH * g / 3;
+                                        ctx.beginPath();
+                                        ctx.moveTo(padLeft, gy);
+                                        ctx.lineTo(width - padRight, gy);
+                                        ctx.stroke();
+                                    }
+
+                                    var pts = trendPoints;
+                                    if (pts.length === 0) {
+                                        ctx.fillStyle = theme.textSub;
+                                        ctx.font = "12px sans-serif";
+                                        ctx.textAlign = "center";
+                                        ctx.fillText(qsTr("暂无趋势数据"), width / 2, height / 2);
+                                        return;
+                                    }
+
+                                    var maxCents = 1;
+                                    for (var m = 0; m < pts.length; ++m) {
+                                        if (pts[m].cents > maxCents) maxCents = pts[m].cents;
+                                    }
+                                    maxCents = maxCents * 1.2;
+
+                                    var xs = [], ys = [];
+                                    for (var i = 0; i < pts.length; ++i) {
+                                        xs.push(pts.length === 1 ? padLeft + plotW / 2
+                                                                  : padLeft + plotW * i / (pts.length - 1));
+                                        ys.push(padTop + plotH * (1 - pts[i].cents / maxCents));
+                                    }
+
+                                    var gradient = ctx.createLinearGradient(0, padTop, 0, padTop + plotH);
+                                    gradient.addColorStop(0, chartType === 1
+                                        ? "rgba(198,40,40,0.20)" : "rgba(46,125,50,0.20)");
+                                    gradient.addColorStop(1, "rgba(255,255,255,0)");
+                                    ctx.beginPath();
+                                    ctx.moveTo(xs[0], padTop + plotH);
+                                    for (var a = 0; a < xs.length; ++a) ctx.lineTo(xs[a], ys[a]);
+                                    ctx.lineTo(xs[xs.length - 1], padTop + plotH);
+                                    ctx.closePath();
+                                    ctx.fillStyle = gradient;
+                                    ctx.fill();
+
+                                    ctx.beginPath();
+                                    ctx.moveTo(xs[0], ys[0]);
+                                    for (var b = 1; b < xs.length; ++b) ctx.lineTo(xs[b], ys[b]);
+                                    ctx.strokeStyle = lineColor;
+                                    ctx.lineWidth = 2.5;
+                                    ctx.stroke();
+
+                                    for (var k = 0; k < xs.length; ++k) {
+                                        ctx.beginPath();
+                                        ctx.arc(xs[k], ys[k], 3.5, 0, Math.PI * 2);
+                                        ctx.fillStyle = "#FFFFFF";
+                                        ctx.fill();
+                                        ctx.strokeStyle = lineColor;
+                                        ctx.lineWidth = 2;
+                                        ctx.stroke();
+                                        ctx.textAlign = "center";
+                                        ctx.fillStyle = theme.textSub;
+                                        ctx.font = "10px sans-serif";
+                                        ctx.fillText(pts[k].label, xs[k], height - 8);
+                                        ctx.fillStyle = lineColor;
+                                        ctx.font = "bold 9px sans-serif";
+                                        ctx.fillText(pts[k].text, xs[k], Math.max(11, ys[k] - 8));
+                                    }
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: {
+                                        if (trendPoints.length === 0) return;
+                                        var plotW = trendCanvas.width - trendCanvas.padLeft - trendCanvas.padRight;
+                                        var ratio = (mouse.x - trendCanvas.padLeft) / plotW;
+                                        var idx = Math.round(ratio * (trendPoints.length - 1));
+                                        if (idx < 0) idx = 0;
+                                        if (idx >= trendPoints.length) idx = trendPoints.length - 1;
+                                        var picked = trendPoints[idx];
+                                        trendSelectionLabel = picked.year + qsTr("年") + picked.label
+                                            + "  " + picked.text;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    AppCard {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 340
+                        implicitHeight: 340
+
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 10
+                            spacing: 6
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Label {
+                                    text: chartType === 0 ? qsTr("消费分类占比") : qsTr("收入分类占比")
+                                    font.pixelSize: 14
+                                    font.bold: true
+                                }
+                                Item { Layout.fillWidth: true }
+                                Label {
+                                    text: qsTr("合计 ") + app.monthTotalText(chartType)
+                                    color: theme.textSub
+                                    font.pixelSize: 12
+                                }
+                            }
+
+                            Canvas {
+                                id: pieCanvas
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 170
+                                height: 170
+                                contextType: "2d"
+                                antialiasing: true
+
+                                onPaint: {
+                                    var ctx = getContext("2d");
+                                    ctx.clearRect(0, 0, width, height);
+                                    var cx = width / 2;
+                                    var cy = height / 2;
+                                    var r = Math.min(width * 0.38, height * 0.44);
+                                    var inner = r * 0.58;
+                                    var data = pieSlices;
+                                    var total = 0;
+                                    for (var i = 0; i < data.length; ++i) total += data[i].cents;
+
+                                    if (total <= 0) {
+                                        ctx.strokeStyle = theme.line;
+                                        ctx.lineWidth = r - inner;
+                                        ctx.beginPath();
+                                        ctx.arc(cx, cy, (r + inner) / 2, 0, Math.PI * 2);
+                                        ctx.stroke();
+                                        ctx.fillStyle = theme.textSub;
+                                        ctx.font = "12px sans-serif";
+                                        ctx.textAlign = "center";
+                                        ctx.fillText(qsTr("本月暂无分类数据"), cx, cy + 4);
+                                        return;
+                                    }
+
+                                    var start = -Math.PI / 2;
+                                    for (var j = 0; j < data.length; ++j) {
+                                        var sweep = data[j].cents / total * Math.PI * 2;
+                                        ctx.beginPath();
+                                        ctx.arc(cx, cy, r, start, start + sweep);
+                                        ctx.arc(cx, cy, inner, start + sweep, start, true);
+                                        ctx.closePath();
+                                        ctx.fillStyle = data[j].color;
+                                        ctx.fill();
+                                        ctx.strokeStyle = "#FFFFFF";
+                                        ctx.lineWidth = 1.5;
+                                        ctx.stroke();
+                                        start += sweep;
+                                    }
+
+                                    ctx.textAlign = "center";
+                                    ctx.fillStyle = theme.textMain;
+                                    ctx.font = "11px sans-serif";
+                                    ctx.fillText(qsTr("合计"), cx, cy - 6);
+                                    ctx.fillStyle = chartType === 1 ? theme.income : theme.expense;
+                                    ctx.font = "bold 14px sans-serif";
+                                    ctx.fillText(app.monthTotalText(chartType), cx, cy + 12);
+                                }
+                            }
+
+                            GridLayout {
+                                Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignTop
+                                Layout.topMargin: 4
+                                columns: width > 340 ? 2 : 1
+                                rowSpacing: 4
+                                columnSpacing: 12
+                                Repeater {
+                                    model: pieSlices
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 4
+                                        Rectangle {
+                                            Layout.preferredWidth: 10
+                                            Layout.preferredHeight: 10
+                                            radius: 3
+                                            color: modelData.color
+                                        }
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: modelData.category
+                                            font.pixelSize: 11
+                                            elide: Text.ElideRight
+                                        }
+                                        Label {
+                                            text: modelData.percent + "%"
+                                            color: theme.textSub
+                                            font.pixelSize: 10
+                                        }
+                                        Label {
+                                            text: modelData.amountText
+                                            font.pixelSize: 11
+                                            font.bold: true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Component.onCompleted: reload()
+            Connections {
+                target: app
+                function onMonthChanged() { reload() }
+            }
+        }
+    }
+
     // 当月日历：点击某天查看当天收入支出明细
     Component {
         id: calendarPage
         Page {
+            background: Rectangle { color: "transparent" }
             property int selectedDay: 0
             property var dailyMap: ({})
 
@@ -987,14 +1987,14 @@ ApplicationWindow {
                 infoExpense.text = info.expenseText || "";
             }
 
-            header: ToolBar {
+            header: AppToolBar {
                 RowLayout {
                     anchors.fill: parent
-                    ToolButton {
+                    HeaderButton {
                         text: qsTr("‹ 返回")
                         onClicked: stack.pop()
                     }
-                    ToolButton {
+                    HeaderButton {
                         text: qsTr("‹")
                         onClicked: {
                             var y = app.currentYear;
@@ -1011,7 +2011,7 @@ ApplicationWindow {
                         font.pixelSize: 17
                         font.bold: true
                     }
-                    ToolButton {
+                    HeaderButton {
                         text: qsTr("›")
                         enabled: app.canGoNextMonth
                         onClicked: {
@@ -1039,7 +2039,7 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             horizontalAlignment: Qt.AlignHCenter
                             text: modelData
-                            color: "#999"
+                            color: theme.textSub
                             font.pixelSize: 12
                         }
                     }
@@ -1068,11 +2068,10 @@ ApplicationWindow {
                             readonly property bool inMonth: dayValue >= 1 && dayValue <= dayGrid.daysInMonth
                             width: (dayGrid.width - dayGrid.spacing * 6) / 7
                             height: 52
-                            radius: 4
-                            color: !inMonth ? "transparent"
-                                : (dayValue === selectedDay ? "#E3F2FD" : "#FAFAFA")
-                            border.color: dayValue === selectedDay ? "#1976D2" : "#EEEEEE"
-                            border.width: dayValue === selectedDay ? 2 : 1
+                            radius: 10
+                            color: dayValue === selectedDay ? theme.primary : theme.surface
+                            border.color: dayValue === selectedDay ? theme.primary : theme.line
+                            border.width: 1
                             opacity: inMonth ? 1 : 0
                             MouseArea {
                                 anchors.fill: parent
@@ -1088,13 +2087,13 @@ ApplicationWindow {
                                     text: dayCell.inMonth ? String(dayCell.dayValue) : ""
                                     font.pixelSize: 13
                                     font.bold: dayCell.dayValue === selectedDay
-                                    color: "#333"
+                                    color: dayCell.dayValue === selectedDay ? "#FFFFFF" : theme.textMain
                                 }
                                 Label {
                                     Layout.fillWidth: true
                                     horizontalAlignment: Qt.AlignHCenter
                                     font.pixelSize: 9
-                                    color: "#C62828"
+                                    color: dayCell.dayValue === selectedDay ? "#FFD9D4" : theme.expense
                                     text: {
                                         var info = dailyMap[String(dayCell.dayValue)];
                                         return info && info.expenseText ? "-" + info.expenseText : "";
@@ -1104,7 +2103,7 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     horizontalAlignment: Qt.AlignHCenter
                                     font.pixelSize: 9
-                                    color: "#2E7D32"
+                                    color: dayCell.dayValue === selectedDay ? "#DFF5EC" : theme.income
                                     text: {
                                         var info = dailyMap[String(dayCell.dayValue)];
                                         return info && info.incomeText ? "+" + info.incomeText : "";
@@ -1115,11 +2114,9 @@ ApplicationWindow {
                     }
                 }
 
-                Rectangle {
+                AppCard {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 44
-                    color: "#F5F5F5"
-                    radius: 6
+                    Layout.preferredHeight: 48
                     RowLayout {
                         anchors.fill: parent
                         anchors.margins: 8
@@ -1148,7 +2145,7 @@ ApplicationWindow {
                         anchors.fill: parent
                         clip: true
                         model: ListModel { id: dayModel }
-                        delegate: ItemDelegate {
+                        delegate: AppListItem {
                             width: ListView.view.width
                             height: 46
                             RowLayout {
@@ -1163,12 +2160,12 @@ ApplicationWindow {
                                     Label {
                                         text: model.dateText
                                         font.pixelSize: 10
-                                        color: "#999"
+                                        color: theme.textSub
                                     }
                                 }
                                 Label {
                                     text: (model.type === 1 ? "+" : "-") + model.amountText
-                                    color: model.type === 1 ? "#C62828" : "#2E7D32"
+                                    color: model.type === 1 ? theme.income : theme.expense
                                     font.pixelSize: 14
                                     font.bold: true
                                 }
@@ -1179,7 +2176,7 @@ ApplicationWindow {
                         anchors.centerIn: parent
                         visible: dayModel.count === 0
                         text: qsTr("当天没有账目")
-                        color: "#AAA"
+                        color: theme.textSub
                     }
                 }
             }

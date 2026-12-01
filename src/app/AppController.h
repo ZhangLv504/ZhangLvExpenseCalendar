@@ -71,11 +71,17 @@ public:
     Q_INVOKABLE QStringList incomeCategories() const;
 
     // 月度分类统计（type：0 支出 / 1 收入），返回
-    // [{category, amountText, count, percent}]，percent 为该分类占同类型本月合计的整数百分比。
+    // [{category, amountCents, amountText, count, percent}]，金额同时以整数分提供，
+    // 供饼图按真实占比绘制；percent 为该分类占同类型本月合计的整数百分比。
     Q_INVOKABLE QVariantList monthCategoryStats(int type) const;
 
     // 本月指定类型的合计金额（元字符串），供统计页顶部展示。
     Q_INVOKABLE QString monthTotalText(int type) const;
+
+    // 近 count 个月收支趋势（含当前月，时间升序），返回
+    // [{year, month, label, incomeCents, expenseCents, incomeText, expenseText}]。
+    // 金额一律为整数分：QML 只把分作为图表纵坐标使用，不做任何金额运算。
+    Q_INVOKABLE QVariantList monthTotalsSeries(int count) const;
 
     // 月度预算：未设置时 budgetText 返回空串；setBudget 的 amountText 为元字符串，
     // 传空串表示清除预算。

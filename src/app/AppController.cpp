@@ -218,6 +218,7 @@ QVariantList AppController::monthCategoryStats(int type) const
             : 0;
         QVariantMap m;
         m.insert(QStringLiteral("category"), s.category);
+        m.insert(QStringLiteral("amountCents"), QVariant::fromValue(s.totalCents));
         m.insert(QStringLiteral("amountText"), Money::format(s.totalCents));
         m.insert(QStringLiteral("count"), s.count);
         m.insert(QStringLiteral("percent"), percent);
@@ -229,6 +230,27 @@ QVariantList AppController::monthCategoryStats(int type) const
 QString AppController::monthTotalText(int type) const
 {
     return Money::format(type == static_cast<int>(TxType::Income) ? m_incomeCents : m_expenseCents);
+}
+
+QVariantList AppController::monthTotalsSeries(int count) const
+{
+    QVariantList list;
+    if (!m_db || !m_db->isOpen())
+        return list;
+
+    const QVector<MonthPoint> points = m_db->monthSeries(m_year, m_month, count, nullptr);
+    for (const MonthPoint &p : points) {
+        QVariantMap m;
+        m.insert(QStringLiteral("year"), p.year);
+        m.insert(QStringLiteral("month"), p.month);
+        m.insert(QStringLiteral("label"), QString::number(p.month) + QStringLiteral("月"));
+        m.insert(QStringLiteral("incomeCents"), QVariant::fromValue(p.incomeCents));
+        m.insert(QStringLiteral("expenseCents"), QVariant::fromValue(p.expenseCents));
+        m.insert(QStringLiteral("incomeText"), Money::format(p.incomeCents));
+        m.insert(QStringLiteral("expenseText"), Money::format(p.expenseCents));
+        list.append(m);
+    }
+    return list;
 }
 
 QString AppController::budgetText(int type) const
