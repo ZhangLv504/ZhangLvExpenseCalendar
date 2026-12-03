@@ -11,6 +11,8 @@ dist/*
 .workbuddy/
 .cache/
 .screenshots/
+# 用户反馈截图目录（本地交流用，不入库）
+pics/
 # 正式签名密钥库与口令：绝不入库，丢失无法恢复
 signing/
 signing.rar

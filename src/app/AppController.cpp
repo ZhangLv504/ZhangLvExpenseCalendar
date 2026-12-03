@@ -556,7 +556,7 @@ QString AppController::importFullBackup()
         return error;
     }
     if (data.transactions.isEmpty()) {
-        const QString msg = QStringLiteral("备份中没有账目，未替换当前账本");
+        const QString msg = QStringLiteral("该备份没有账目（导出时账本为空），未替换当前账本");
         emit exportFinished(false, msg);
         return msg;
     }

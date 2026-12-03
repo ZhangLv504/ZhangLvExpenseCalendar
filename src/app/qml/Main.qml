@@ -669,8 +669,9 @@ ApplicationWindow {
                     HeaderLabel {
                         Layout.fillWidth: true
                         horizontalAlignment: Qt.AlignHCenter
-                        text: app.currentYear + qsTr("年") + app.currentMonth + qsTr("月")
-                        font.pixelSize: 18
+                        // 两行显示（年份在上、月份在下），单行在窄屏会挤压两侧箭头按钮
+                        text: app.currentYear + qsTr("年") + "\n" + app.currentMonth + qsTr("月")
+                        font.pixelSize: 13
                         font.bold: true
                     }
                     SquareArrowButton {
@@ -811,14 +812,19 @@ ApplicationWindow {
                                 border.color: theme.line
                                 border.width: 1
                             }
-                            RowLayout {
+                            // 纯 anchors 布局：嵌套 ColumnLayout 的 Layout.fillWidth 在
+                            // Qt 6.8 部分平台不生效（列宽被限制为 implicitWidth），会
+                            // 导致金额列贴内容而非贴行右缘，故此处不用 RowLayout。
+                            Item {
+                                id: txRow
                                 anchors.fill: parent
                                 anchors.margins: 10
-                                spacing: 10
                                 Rectangle {
-                                    Layout.preferredWidth: 38
-                                    Layout.preferredHeight: 38
+                                    id: txBadge
+                                    width: 38
+                                    height: 38
                                     radius: 19
+                                    anchors.verticalCenter: parent.verticalCenter
                                     color: model.txType === 1 ? "#E4F5EE" : "#FDEDEB"
                                     Label {
                                         anchors.centerIn: parent
@@ -828,29 +834,39 @@ ApplicationWindow {
                                         font.bold: true
                                     }
                                 }
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 2
-                                    Label {
-                                        text: model.category
-                                        font.pixelSize: 15
-                                        font.bold: true
-                                        color: theme.textMain
-                                    }
-                                    Label {
-                                        text: (model.note ? model.note + "  " : "") + model.timeText
-                                        font.pixelSize: 11
-                                        color: theme.textSub
-                                        elide: Text.ElideRight
-                                    }
-                                }
                                 Label {
-                                    Layout.preferredWidth: 104
+                                    id: amountLabel
+                                    width: 104
+                                    anchors.right: parent.right
+                                    anchors.verticalCenter: parent.verticalCenter
                                     horizontalAlignment: Text.AlignRight
                                     text: (model.txType === 1 ? "+" : "-") + model.amountText
                                     color: model.txType === 1 ? theme.income : theme.expense
                                     font.pixelSize: 16
                                     font.bold: true
+                                }
+                                Column {
+                                    anchors.left: txBadge.right
+                                    anchors.leftMargin: 10
+                                    anchors.right: amountLabel.left
+                                    anchors.rightMargin: 10
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: 2
+                                    Label {
+                                        width: parent.width
+                                        text: model.category
+                                        font.pixelSize: 15
+                                        font.bold: true
+                                        color: theme.textMain
+                                        elide: Text.ElideRight
+                                    }
+                                    Label {
+                                        width: parent.width
+                                        text: (model.note ? model.note + "  " : "") + model.timeText
+                                        font.pixelSize: 11
+                                        color: theme.textSub
+                                        elide: Text.ElideRight
+                                    }
                                 }
                             }
                             MouseArea {
@@ -2087,8 +2103,8 @@ ApplicationWindow {
                     SquareBack {
                         onClicked: stack.pop()
                     }
-                    HeaderButton {
-                        text: qsTr("‹")
+                    SquareArrowButton {
+                        leftArrow: true
                         onClicked: {
                             var y = app.currentYear;
                             var m = app.currentMonth - 1;
@@ -2100,8 +2116,8 @@ ApplicationWindow {
                     HeaderLabel {
                         Layout.fillWidth: true
                         horizontalAlignment: Qt.AlignHCenter
-                        text: app.currentYear + qsTr("年") + app.currentMonth + qsTr("月")
-                        font.pixelSize: 17
+                        text: app.currentYear + qsTr("年") + "\n" + app.currentMonth + qsTr("月")
+                        font.pixelSize: 13
                         font.bold: true
                     }
                     SquareArrowButton {
@@ -2241,26 +2257,41 @@ ApplicationWindow {
                         delegate: AppListItem {
                             width: ListView.view.width
                             height: 46
-                            RowLayout {
+                            // 与主列表一致：纯 anchors，金额列固定宽贴右（避免嵌套
+                            // ColumnLayout 的 fillWidth 在某些平台不生效导致金额参差）
+                            Item {
                                 anchors.fill: parent
                                 anchors.margins: 6
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    Label {
-                                        text: model.category + (model.note ? "  " + model.note : "")
-                                        font.pixelSize: 14
-                                    }
-                                    Label {
-                                        text: model.dateText
-                                        font.pixelSize: 10
-                                        color: theme.textSub
-                                    }
-                                }
                                 Label {
+                                    id: dayAmount
+                                    width: 96
+                                    anchors.right: parent.right
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    horizontalAlignment: Text.AlignRight
                                     text: (model.type === 1 ? "+" : "-") + model.amountText
                                     color: model.type === 1 ? theme.income : theme.expense
                                     font.pixelSize: 14
                                     font.bold: true
+                                }
+                                Column {
+                                    anchors.left: parent.left
+                                    anchors.right: dayAmount.left
+                                    anchors.rightMargin: 8
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: 1
+                                    Label {
+                                        width: parent.width
+                                        text: model.category + (model.note ? "  " + model.note : "")
+                                        font.pixelSize: 14
+                                        elide: Text.ElideRight
+                                    }
+                                    Label {
+                                        width: parent.width
+                                        text: model.dateText
+                                        font.pixelSize: 10
+                                        color: theme.textSub
+                                        elide: Text.ElideRight
+                                    }
                                 }
                             }
                         }
