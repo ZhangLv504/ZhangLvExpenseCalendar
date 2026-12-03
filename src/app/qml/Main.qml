@@ -53,6 +53,7 @@ ApplicationWindow {
     }
 
     component AppToolBar: ToolBar {
+        implicitHeight: 56
         background: Rectangle {
             gradient: Gradient {
                 GradientStop { position: 0; color: theme.primary }
@@ -66,10 +67,36 @@ ApplicationWindow {
     component HeaderButton: ToolButton {
         id: headerBtn
         palette.buttonText: "#FFFFFF"
+        font.pixelSize: 18
         opacity: enabled ? 1 : 0.45
         background: Rectangle {
             radius: 8
             color: headerBtn.down ? "#33FFFFFF" : (headerBtn.hovered ? "#1AFFFFFF" : "transparent")
+        }
+    }
+
+    component BackButton: ToolButton {
+        id: backBtn
+        palette.buttonText: "#FFFFFF"
+        contentItem: Row {
+            anchors.centerIn: parent
+            spacing: 4
+            Label {
+                text: "‹"
+                color: "#FFFFFF"
+                font.pixelSize: 26
+                verticalAlignment: Text.AlignVCenter
+            }
+            Label {
+                text: qsTr("返回")
+                color: "#FFFFFF"
+                font.pixelSize: 15
+                verticalAlignment: Text.AlignVCenter
+            }
+        }
+        background: Rectangle {
+            radius: 8
+            color: backBtn.down ? "#33FFFFFF" : (backBtn.hovered ? "#1AFFFFFF" : "transparent")
         }
     }
 
@@ -150,6 +177,11 @@ ApplicationWindow {
                     width: popupList.width
                     height: 36
                     highlighted: box.highlightedIndex === index
+                    onClicked: {
+                        box.currentIndex = index
+                        box.activated(index)
+                        box.popup.close()
+                    }
                     contentItem: Label {
                         text: modelData
                         color: highlighted ? theme.primary : theme.textMain
@@ -559,6 +591,7 @@ ApplicationWindow {
                     anchors.fill: parent
                     HeaderButton {
                         text: qsTr("‹")
+                        font.pixelSize: 26
                         enabled: app.currentMonth > 1 || app.currentYear > 2000
                         onClicked: {
                             var y = app.currentYear;
@@ -577,6 +610,7 @@ ApplicationWindow {
                     }
                     HeaderButton {
                         text: qsTr("›")
+                        font.pixelSize: 26
                         enabled: app.canGoNextMonth
                         onClicked: {
                             if (!app.canGoNextMonth) return;
@@ -664,6 +698,13 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         placeholderText: qsTr("搜索分类或备注")
                         onTextChanged: app.searchKeyword = text
+                    }
+                }
+                Connections {
+                    target: app
+                    function onFilterChanged() {
+                        typeFilter.currentIndex = app.filterType + 1
+                        searchField.text = app.searchKeyword
                     }
                 }
 
@@ -869,8 +910,7 @@ ApplicationWindow {
             header: AppToolBar {
                 RowLayout {
                     anchors.fill: parent
-                    HeaderButton {
-                        text: qsTr("‹ 返回")
+                    BackButton {
                         onClicked: stack.pop()
                     }
                     Label {
@@ -1024,8 +1064,7 @@ ApplicationWindow {
             header: AppToolBar {
                 RowLayout {
                     anchors.fill: parent
-                    HeaderButton {
-                        text: qsTr("‹ 返回")
+                    BackButton {
                         onClicked: stack.pop()
                     }
                     Label {
@@ -1174,8 +1213,7 @@ ApplicationWindow {
             header: AppToolBar {
                 RowLayout {
                     anchors.fill: parent
-                    HeaderButton {
-                        text: qsTr("‹ 返回")
+                    BackButton {
                         onClicked: stack.pop()
                     }
                     Label {
@@ -1357,8 +1395,7 @@ ApplicationWindow {
             header: AppToolBar {
                 RowLayout {
                     anchors.fill: parent
-                    HeaderButton {
-                        text: qsTr("‹ 返回")
+                    BackButton {
                         onClicked: stack.pop()
                     }
                     Label {
@@ -1635,8 +1672,7 @@ ApplicationWindow {
             header: AppToolBar {
                 RowLayout {
                     anchors.fill: parent
-                    HeaderButton {
-                        text: qsTr("‹ 返回")
+                    BackButton {
                         onClicked: stack.pop()
                     }
                     Label {
@@ -1990,12 +2026,12 @@ ApplicationWindow {
             header: AppToolBar {
                 RowLayout {
                     anchors.fill: parent
-                    HeaderButton {
-                        text: qsTr("‹ 返回")
+                    BackButton {
                         onClicked: stack.pop()
                     }
                     HeaderButton {
                         text: qsTr("‹")
+                        font.pixelSize: 26
                         onClicked: {
                             var y = app.currentYear;
                             var m = app.currentMonth - 1;
@@ -2013,6 +2049,7 @@ ApplicationWindow {
                     }
                     HeaderButton {
                         text: qsTr("›")
+                        font.pixelSize: 26
                         enabled: app.canGoNextMonth
                         onClicked: {
                             if (!app.canGoNextMonth) return;
