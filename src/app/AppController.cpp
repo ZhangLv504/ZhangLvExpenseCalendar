@@ -437,8 +437,8 @@ QString AppController::exportMonthCsv(int year, int month)
 
     // 默认文件名；Android 上平台文件对话框会用 ACTION_CREATE_DOCUMENT (SAF)，
     // 用户自选保存位置并授予临时写权限，无需任何存储权限。
-    const QString fileName = QStringLiteral("掌律记账-%1-%2.csv")
-        .arg(year).arg(month, 2, 10, QLatin1Char('0'));
+    const QString fileName = QStringLiteral("掌律记账-%1.csv")
+        .arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HH")));
     const QString docDir = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
     const QUrl defaultUrl = QUrl::fromLocalFile(QDir(docDir).filePath(fileName));
 
@@ -534,8 +534,9 @@ QString AppController::importFullBackup()
         nullptr, QStringLiteral("选择完整备份文件"), QUrl(),
         QStringLiteral("备份文件 (*.json)"));
     if (source.isEmpty()) {
-        emit exportFinished(false, QStringLiteral("已取消恢复"));
-        return QString();
+        const QString msg = QStringLiteral("已取消恢复");
+        emit exportFinished(false, msg);
+        return msg; // 非空返回值：QML 确认页据此避免误判为恢复成功
     }
 
     const QString filePath = source.isLocalFile() ? source.toLocalFile() : source.toString();
@@ -554,6 +555,11 @@ QString AppController::importFullBackup()
         emit exportFinished(false, error);
         return error;
     }
+    if (data.transactions.isEmpty()) {
+        const QString msg = QStringLiteral("备份中没有账目，未替换当前账本");
+        emit exportFinished(false, msg);
+        return msg;
+    }
 
     // 校验通过后整体替换账本；事务失败自动回滚，不破坏原数据。
     if (!m_db->importAll(data, &error)) {
@@ -561,8 +567,28 @@ QString AppController::importFullBackup()
         return error;
     }
 
+    // 恢复后清掉旧筛选，并定位到备份中最近一笔账目所在月份，避免“数据已入库但当前月为空”。
+    m_filterType = -1;
+    m_searchKeyword.clear();
+    emit filterChanged();
+
+    std::int64_t latestMs = 0;
+    for (const Transaction &tx : data.transactions) {
+        if (tx.createdMs > latestMs)
+            latestMs = tx.createdMs;
+    }
+    if (latestMs > 0) {
+        const QDate latestDate = QDateTime::fromMSecsSinceEpoch(latestMs).date();
+        if (latestDate.isValid()) {
+            m_year = latestDate.year();
+            m_month = latestDate.month();
+            emit monthChanged();
+        }
+    }
+
     refresh();
-    const QString msg = QStringLiteral("已恢复 %1 笔账目").arg(data.transactions.size());
+    const QString msg = QStringLiteral("已恢复 %1 笔账目，已定位到最近账目月份")
+        .arg(data.transactions.size());
     emit exportFinished(true, msg);
     return QString();
 }

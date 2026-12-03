@@ -64,39 +64,92 @@ ApplicationWindow {
         palette.text: "#FFFFFF"
     }
 
+    component HeaderLabel: Label {
+        Layout.alignment: Qt.AlignVCenter
+        verticalAlignment: Text.AlignVCenter
+        color: "#FFFFFF"
+    }
+
+    component AppHeaderRow: RowLayout {
+        anchors.fill: parent
+        anchors.leftMargin: 12
+        anchors.rightMargin: 12
+        spacing: 4
+    }
+
     component HeaderButton: ToolButton {
         id: headerBtn
         palette.buttonText: "#FFFFFF"
-        font.pixelSize: 18
         opacity: enabled ? 1 : 0.45
+        Layout.alignment: Qt.AlignVCenter
+        font.pixelSize: 18
         background: Rectangle {
             radius: 8
             color: headerBtn.down ? "#33FFFFFF" : (headerBtn.hovered ? "#1AFFFFFF" : "transparent")
         }
     }
 
-    component BackButton: ToolButton {
-        id: backBtn
-        palette.buttonText: "#FFFFFF"
-        contentItem: Row {
-            anchors.centerIn: parent
-            spacing: 4
-            Label {
-                text: "‹"
-                color: "#FFFFFF"
-                font.pixelSize: 26
-                verticalAlignment: Text.AlignVCenter
-            }
-            Label {
-                text: qsTr("返回")
-                color: "#FFFFFF"
-                font.pixelSize: 15
-                verticalAlignment: Text.AlignVCenter
-            }
-        }
+    component SquareArrowButton: ToolButton {
+        id: arrowBtn
+        property bool leftArrow: true
+        implicitWidth: 36
+        implicitHeight: 36
+        Layout.preferredWidth: 36
+        Layout.preferredHeight: 36
+        Layout.alignment: Qt.AlignVCenter
+        opacity: enabled ? 1 : 0.45
         background: Rectangle {
             radius: 8
-            color: backBtn.down ? "#33FFFFFF" : (backBtn.hovered ? "#1AFFFFFF" : "transparent")
+            color: arrowBtn.down ? "#44FFFFFF" : (arrowBtn.hovered ? "#2AFFFFFF" : "#16FFFFFF")
+            border.color: "#44FFFFFF"
+            border.width: 1
+        }
+        contentItem: Item {
+            Canvas {
+                anchors.centerIn: parent
+                width: 10
+                height: 16
+                contextType: "2d"
+                antialiasing: true
+                property bool pointsLeft: arrowBtn.leftArrow
+                onPointsLeftChanged: requestPaint()
+                onPaint: {
+                    var ctx = getContext("2d");
+                    ctx.clearRect(0, 0, width, height);
+                    ctx.strokeStyle = "#FFFFFF";
+                    ctx.lineWidth = 2;
+                    ctx.lineCap = "round";
+                    ctx.lineJoin = "round";
+                    ctx.beginPath();
+                    if (pointsLeft) {
+                        ctx.moveTo(width - 2, 1);
+                        ctx.lineTo(2, height / 2);
+                        ctx.lineTo(width - 2, height - 1);
+                    } else {
+                        ctx.moveTo(2, 1);
+                        ctx.lineTo(width - 2, height / 2);
+                        ctx.lineTo(2, height - 1);
+                    }
+                    ctx.stroke();
+                }
+            }
+        }
+    }
+
+    component SquareBack: RowLayout {
+        id: backRow
+        signal clicked()
+        property bool enabled: true
+        spacing: 8
+        Layout.alignment: Qt.AlignVCenter
+        SquareArrowButton {
+            leftArrow: true
+            enabled: backRow.enabled
+            onClicked: backRow.clicked()
+        }
+        HeaderLabel {
+            text: qsTr("返回")
+            font.pixelSize: 16
         }
     }
 
@@ -149,12 +202,26 @@ ApplicationWindow {
         leftPadding: 12
         rightPadding: 30
         font.pixelSize: 14
-        indicator: Label {
-            text: "▾"
-            color: theme.primary
-            font.pixelSize: 14
-            x: box.width - width - box.rightPadding + 6
+        indicator: Item {
+            implicitWidth: 12
+            implicitHeight: 8
+            x: box.width - width - box.rightPadding + 8
             y: (box.height - height) / 2
+            Canvas {
+                anchors.fill: parent
+                contextType: "2d"
+                onPaint: {
+                    var ctx = getContext("2d");
+                    ctx.clearRect(0, 0, width, height);
+                    ctx.fillStyle = theme.primary;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 1);
+                    ctx.lineTo(width, 1);
+                    ctx.lineTo(width / 2, height - 1);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+            }
         }
         background: Rectangle {
             radius: 10
@@ -587,11 +654,9 @@ ApplicationWindow {
         Page {
             background: Rectangle { color: "transparent" }
             header: AppToolBar {
-                RowLayout {
-                    anchors.fill: parent
-                    HeaderButton {
-                        text: qsTr("‹")
-                        font.pixelSize: 26
+                AppHeaderRow {
+                    SquareArrowButton {
+                        leftArrow: true
                         enabled: app.currentMonth > 1 || app.currentYear > 2000
                         onClicked: {
                             var y = app.currentYear;
@@ -601,16 +666,15 @@ ApplicationWindow {
                             app.currentMonth = m;
                         }
                     }
-                    Label {
+                    HeaderLabel {
                         Layout.fillWidth: true
                         horizontalAlignment: Qt.AlignHCenter
                         text: app.currentYear + qsTr("年") + app.currentMonth + qsTr("月")
                         font.pixelSize: 18
                         font.bold: true
                     }
-                    HeaderButton {
-                        text: qsTr("›")
-                        font.pixelSize: 26
+                    SquareArrowButton {
+                        leftArrow: false
                         enabled: app.canGoNextMonth
                         onClicked: {
                             if (!app.canGoNextMonth) return;
@@ -908,12 +972,11 @@ ApplicationWindow {
             }
 
             header: AppToolBar {
-                RowLayout {
-                    anchors.fill: parent
-                    BackButton {
+                AppHeaderRow {
+                    SquareBack {
                         onClicked: stack.pop()
                     }
-                    Label {
+                    HeaderLabel {
                         Layout.fillWidth: true
                         horizontalAlignment: Qt.AlignHCenter
                         text: isNew ? qsTr("记一笔") : qsTr("编辑账目")
@@ -1062,12 +1125,11 @@ ApplicationWindow {
         Page {
             background: Rectangle { color: "transparent" }
             header: AppToolBar {
-                RowLayout {
-                    anchors.fill: parent
-                    BackButton {
+                AppHeaderRow {
+                    SquareBack {
                         onClicked: stack.pop()
                     }
-                    Label {
+                    HeaderLabel {
                         Layout.fillWidth: true
                         horizontalAlignment: Qt.AlignHCenter
                         text: qsTr("完整备份")
@@ -1116,7 +1178,7 @@ ApplicationWindow {
         Page {
             background: Rectangle { color: "transparent" }
             header: AppToolBar {
-                Label {
+                HeaderLabel {
                     anchors.centerIn: parent
                     text: qsTr("确认恢复")
                     font.pixelSize: 18
@@ -1159,7 +1221,7 @@ ApplicationWindow {
             background: Rectangle { color: "transparent" }
             property int row: -1
             header: AppToolBar {
-                Label {
+                HeaderLabel {
                     anchors.centerIn: parent
                     text: qsTr("确认删除")
                     font.pixelSize: 18
@@ -1211,12 +1273,11 @@ ApplicationWindow {
             property int editingType: 0
 
             header: AppToolBar {
-                RowLayout {
-                    anchors.fill: parent
-                    BackButton {
+                AppHeaderRow {
+                    SquareBack {
                         onClicked: stack.pop()
                     }
-                    Label {
+                    HeaderLabel {
                         Layout.fillWidth: true
                         horizontalAlignment: Qt.AlignHCenter
                         text: qsTr("分类管理")
@@ -1393,12 +1454,11 @@ ApplicationWindow {
             }
 
             header: AppToolBar {
-                RowLayout {
-                    anchors.fill: parent
-                    BackButton {
+                AppHeaderRow {
+                    SquareBack {
                         onClicked: stack.pop()
                     }
-                    Label {
+                    HeaderLabel {
                         Layout.fillWidth: true
                         horizontalAlignment: Qt.AlignHCenter
                         text: qsTr("分类统计")
@@ -1670,12 +1730,11 @@ ApplicationWindow {
             }
 
             header: AppToolBar {
-                RowLayout {
-                    anchors.fill: parent
-                    BackButton {
+                AppHeaderRow {
+                    SquareBack {
                         onClicked: stack.pop()
                     }
-                    Label {
+                    HeaderLabel {
                         Layout.fillWidth: true
                         horizontalAlignment: Qt.AlignHCenter
                         text: qsTr("统计图表")
@@ -2024,14 +2083,12 @@ ApplicationWindow {
             }
 
             header: AppToolBar {
-                RowLayout {
-                    anchors.fill: parent
-                    BackButton {
+                AppHeaderRow {
+                    SquareBack {
                         onClicked: stack.pop()
                     }
                     HeaderButton {
                         text: qsTr("‹")
-                        font.pixelSize: 26
                         onClicked: {
                             var y = app.currentYear;
                             var m = app.currentMonth - 1;
@@ -2040,16 +2097,15 @@ ApplicationWindow {
                             app.currentMonth = m;
                         }
                     }
-                    Label {
+                    HeaderLabel {
                         Layout.fillWidth: true
                         horizontalAlignment: Qt.AlignHCenter
                         text: app.currentYear + qsTr("年") + app.currentMonth + qsTr("月")
                         font.pixelSize: 17
                         font.bold: true
                     }
-                    HeaderButton {
-                        text: qsTr("›")
-                        font.pixelSize: 26
+                    SquareArrowButton {
+                        leftArrow: false
                         enabled: app.canGoNextMonth
                         onClicked: {
                             if (!app.canGoNextMonth) return;

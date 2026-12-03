@@ -14,6 +14,7 @@ APK 不入库，仅在本机 `dist/` 保留备份。本文件记录每个交付�
 | 1.0.0 | 8 | arm64-v8a | `zhanglv-expense-1.0.0-arm64-v8a-release.apk` | `9b5788f23b919e1c00c9d0d2bb92124afccca5f605db7fcb1d753b58d9dbe1ff` | `v1.0.0` | M5：正式签名（v2/v3，RSA-2048，证书指纹 533e05f4…）、完整备份/恢复；与旧版证书不同，必须卸载旧版并先导出备份，约 22 MiB |
 | 1.0.1 | 9 | arm64-v8a | `zhanglv-expense-1.0.1-arm64-v8a-release.apk` | `9c81eb2f1ae8b69e0b0a6a6c80647f22e8b190e7dc4a22352b5b0b3dc8c2a4c1` | `v1.0.1` | 反馈修复：日期默认显示当前、点击展开滚轮；修复月份导航右箭头状态不刷新；同证书可直接覆盖 1.0.0 |
 | 1.0.2 | 10 | arm64-v8a | `zhanglv-expense-1.0.2-arm64-v8a-release.apk` | `d6257e80a3605635dc9588eee1f8c1935357fa7855552cd460209ff1cbbbf7639` | `v1.0.2` | M5.2：统计页内嵌折线图+饼图、控件视觉统一、明细金额右对齐；正式签名 v2/v3，同证书可覆盖 1.0.1；模拟器 x86_64 验收通过，真机未验证 |
+| 1.0.3 | 11 | arm64-v8a | `zhanglv-expense-1.0.3-arm64-v8a-release.apk` | `2ff259ff28e9953bdd6268f8e65f6c9a5555f5e6127f4e039ade8c1f01a492c4` | `v1.0.3` | M5.3：顶部导航组件化（方形箭头/返回）、恢复备份体验修复（取消/空备份守卫、恢复后定位最近账目月份）、CSV 时间戳文件名；正式签名 v2/v3，同证书可覆盖 1.0.2；模拟器 x86_64 验收通过，真机未验证 |
 
 > x86_64 包仅用于模拟器验收（`build-android-x86_64/android-build/ZhangLvExpense.apk`），不列入交付清单。
 >
