@@ -155,6 +155,8 @@ ApplicationWindow {
 
     component PrimaryButton: Button {
         palette.buttonText: "#FFFFFF"
+        implicitHeight: 52
+        font.pixelSize: 16
         background: Rectangle {
             radius: 10
             gradient: Gradient {
@@ -1002,116 +1004,137 @@ ApplicationWindow {
                 }
             }
 
+            // 字段区可滚动，红色错误提示与保存栏固定在底部：
+            // 软键盘弹出（adjustResize）时窗口变矮，保存按钮始终可见可点。
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 16
-                spacing: 12
+                spacing: 10
 
-                RowLayout {
+                Flickable {
+                    id: formFlick
                     Layout.fillWidth: true
-                    ButtonGroup { id: typeGroup }
-                    AppRadioButton {
-                        id: expenseRadio
-                        text: qsTr("支出")
-                        ButtonGroup.group: typeGroup
-                        onCheckedChanged: if (checked) applyType(0)
-                    }
-                    AppRadioButton {
-                        id: incomeRadio
-                        text: qsTr("收入")
-                        ButtonGroup.group: typeGroup
-                        onCheckedChanged: if (checked) applyType(1)
-                    }
-                }
+                    Layout.fillHeight: true
+                    clip: true
+                    contentWidth: width
+                    contentHeight: formColumn.implicitHeight
+                    boundsBehavior: Flickable.StopAtBounds
 
-                Label { text: qsTr("分类"); color: theme.textSub; font.pixelSize: 13 }
-                AppComboBox {
-                    id: categoryCombo
-                    Layout.fillWidth: true
-                    model: app.expenseCategories()
-                }
+                    ColumnLayout {
+                        id: formColumn
+                        width: formFlick.width
+                        spacing: 12
 
-                Label { text: qsTr("金额"); color: theme.textSub; font.pixelSize: 13 }
-                AppTextField {
-                    id: amountField
-                    Layout.fillWidth: true
-                    placeholderText: qsTr("如 12.34")
-                    inputMethodHints: Qt.ImhFormattedNumbersOnly
-                }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            ButtonGroup { id: typeGroup }
+                            AppRadioButton {
+                                id: expenseRadio
+                                text: qsTr("支出")
+                                ButtonGroup.group: typeGroup
+                                onCheckedChanged: if (checked) applyType(0)
+                            }
+                            AppRadioButton {
+                                id: incomeRadio
+                                text: qsTr("收入")
+                                ButtonGroup.group: typeGroup
+                                onCheckedChanged: if (checked) applyType(1)
+                            }
+                        }
 
-                Label {
-                    text: qsTr("日期")
-                    color: theme.textSub
-                    font.pixelSize: 13
-                    Layout.topMargin: 12
-                }
-                // 默认只显示所选日期；点击展开滚轮选择器，再点收起
-                SecondaryButton {
-                    id: dateDisplay
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 40
-                    // 直接内联表达式，随滚轮选择自动刷新
-                    text: pickerYear + "-" + two(pickerMonth) + "-" + two(selectedDay)
-                    onClicked: datePickerExpanded = !datePickerExpanded
-                }
-                RowLayout {
-                    visible: datePickerExpanded
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: datePickerExpanded ? 150 : 0
-                    spacing: 2
-                    AppTumbler {
-                        id: yearTumbler
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 120
-                        Layout.fillHeight: true
-                        model: yearModel
-                        visibleItemCount: 5
-                        wrap: false
-                        font.pixelSize: 16
-                        onCurrentIndexChanged: rebuildDays()
-                    }
-                    Label { text: qsTr("年"); color: theme.textSub; font.pixelSize: 12 }
-                    AppTumbler {
-                        id: monthTumbler
-                        Layout.preferredWidth: 56
-                        Layout.fillHeight: true
-                        model: monthModel
-                        visibleItemCount: 5
-                        wrap: false
-                        font.pixelSize: 16
-                        onCurrentIndexChanged: rebuildDays()
-                    }
-                    Label { text: qsTr("月"); color: theme.textSub; font.pixelSize: 12 }
-                    AppTumbler {
-                        id: dayTumbler
-                        Layout.preferredWidth: 56
-                        Layout.fillHeight: true
-                        visibleItemCount: 5
-                        wrap: false
-                        font.pixelSize: 16
-                        onCurrentIndexChanged: selectedDay = currentIndex + 1
-                    }
-                    Label { text: qsTr("日"); color: theme.textSub; font.pixelSize: 12 }
-                }
+                        Label { text: qsTr("分类"); color: theme.textSub; font.pixelSize: 13 }
+                        AppComboBox {
+                            id: categoryCombo
+                            Layout.fillWidth: true
+                            model: app.expenseCategories()
+                        }
 
-                Label { text: qsTr("备注"); color: theme.textSub; font.pixelSize: 13 }
-                AppTextField {
-                    id: noteField
-                    Layout.fillWidth: true
-                    placeholderText: qsTr("可选")
+                        Label { text: qsTr("金额"); color: theme.textSub; font.pixelSize: 13 }
+                        AppTextField {
+                            id: amountField
+                            Layout.fillWidth: true
+                            placeholderText: qsTr("如 12.34")
+                            inputMethodHints: Qt.ImhFormattedNumbersOnly
+                        }
+
+                        Label {
+                            text: qsTr("日期")
+                            color: theme.textSub
+                            font.pixelSize: 13
+                            Layout.topMargin: 12
+                        }
+                        // 默认只显示所选日期；点击展开滚轮选择器，再点收起
+                        SecondaryButton {
+                            id: dateDisplay
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 40
+                            // 直接内联表达式，随滚轮选择自动刷新
+                            text: pickerYear + "-" + two(pickerMonth) + "-" + two(selectedDay)
+                            onClicked: datePickerExpanded = !datePickerExpanded
+                        }
+                        RowLayout {
+                            visible: datePickerExpanded
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: datePickerExpanded ? 150 : 0
+                            spacing: 2
+                            AppTumbler {
+                                id: yearTumbler
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 120
+                                Layout.fillHeight: true
+                                model: yearModel
+                                visibleItemCount: 5
+                                wrap: false
+                                font.pixelSize: 16
+                                onCurrentIndexChanged: rebuildDays()
+                            }
+                            Label { text: qsTr("年"); color: theme.textSub; font.pixelSize: 12 }
+                            AppTumbler {
+                                id: monthTumbler
+                                Layout.preferredWidth: 56
+                                Layout.fillHeight: true
+                                model: monthModel
+                                visibleItemCount: 5
+                                wrap: false
+                                font.pixelSize: 16
+                                onCurrentIndexChanged: rebuildDays()
+                            }
+                            Label { text: qsTr("月"); color: theme.textSub; font.pixelSize: 12 }
+                            AppTumbler {
+                                id: dayTumbler
+                                Layout.preferredWidth: 56
+                                Layout.fillHeight: true
+                                visibleItemCount: 5
+                                wrap: false
+                                font.pixelSize: 16
+                                onCurrentIndexChanged: selectedDay = currentIndex + 1
+                            }
+                            Label { text: qsTr("日"); color: theme.textSub; font.pixelSize: 12 }
+                        }
+
+                        Label { text: qsTr("备注"); color: theme.textSub; font.pixelSize: 13 }
+                        AppTextField {
+                            id: noteField
+                            Layout.fillWidth: true
+                            placeholderText: qsTr("可选")
+                        }
+
+                        Item { implicitHeight: 4 }
+                    }
                 }
 
                 Label {
                     id: errorLabel
+                    Layout.fillWidth: true
                     color: theme.expense
                     font.pixelSize: 12
+                    wrapMode: Text.Wrap
                     visible: text.length > 0
                 }
 
-                Item { Layout.fillHeight: true }
-
                 RowLayout {
                     Layout.fillWidth: true
+                    Layout.topMargin: 2
                     SecondaryButton {
                         visible: !isNew
                         text: qsTr("删除")
