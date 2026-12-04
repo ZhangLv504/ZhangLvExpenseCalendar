@@ -12,6 +12,7 @@ import com.zhanglv.expense.ui.category.CategoryScreen
 import com.zhanglv.expense.ui.edit.EditScreen
 import com.zhanglv.expense.ui.edit.NEW_RECORD_ID
 import com.zhanglv.expense.ui.home.HomeScreen
+import com.zhanglv.expense.ui.stats.StatsScreen
 import com.zhanglv.expense.ui.theme.ZhangLvTheme
 
 class MainActivity : ComponentActivity() {
@@ -33,7 +34,10 @@ class MainActivity : ComponentActivity() {
                             onEditRecord = { id ->
                                 navController.navigate("${Route.EDIT}/$id")
                             },
-                            onManageCategories = { navController.navigate(Route.CATEGORIES) }
+                            onManageCategories = { navController.navigate(Route.CATEGORIES) },
+                            onOpenStats = { year, month ->
+                                navController.navigate("${Route.STATS}/$year/$month")
+                            }
                         )
                     }
                     composable(
@@ -53,6 +57,20 @@ class MainActivity : ComponentActivity() {
                             onBack = { navController.popBackStack() }
                         )
                     }
+                    composable(
+                        route = "${Route.STATS}/{year}/{month}",
+                        arguments = listOf(
+                            navArgument("year") { type = NavType.IntType },
+                            navArgument("month") { type = NavType.IntType }
+                        )
+                    ) { entry ->
+                        StatsScreen(
+                            repository = repository,
+                            year = entry.arguments?.getInt("year") ?: 0,
+                            month = entry.arguments?.getInt("month") ?: 0,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
                 }
             }
         }
@@ -62,5 +80,6 @@ class MainActivity : ComponentActivity() {
         const val HOME = "home"
         const val EDIT = "edit"
         const val CATEGORIES = "categories"
+        const val STATS = "stats"
     }
 }

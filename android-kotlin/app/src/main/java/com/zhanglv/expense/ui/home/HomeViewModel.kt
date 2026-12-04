@@ -8,11 +8,14 @@ import com.zhanglv.expense.domain.Money
 import com.zhanglv.expense.domain.TransactionRecord
 import com.zhanglv.expense.domain.TxType
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import java.time.LocalDate
@@ -35,25 +38,57 @@ data class HomeUiState(
     val incomeText: String = "0.00",
     val expenseText: String = "0.00",
     val count: Int = 0,
-    val days: List<DayGroup> = emptyList()
+    val days: List<DayGroup> = emptyList(),
+    /** 当月没有任何账目（不受筛选影响）。 */
+    val monthEmpty: Boolean = true,
+    /** 当前是否处于筛选状态（类型或关键词）。 */
+    val filterActive: Boolean = false
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(private val repository: LedgerRepository) : ViewModel() {
 
+    private data class Query(val ym: YearMonth, val type: Int, val keyword: String)
+
     private val today: YearMonth = YearMonth.now()
     private val currentMonth = MutableStateFlow(today)
+    private val filterTypeFlow = MutableStateFlow(TYPE_ALL)
+    private val keywordInput = MutableStateFlow("")
+
+    /** 输入防抖：非空关键词延迟 260ms 再触发查询，清空立即生效。 */
+    private val debouncedKeyword = keywordInput.mapLatest { keyword ->
+        if (keyword.isEmpty()) keyword else {
+            delay(260)
+            keyword
+        }
+    }
+
+    /** 搜索框的即时文本（不走防抖，供输入框回显）。 */
+    val searchKeyword: StateFlow<String> = keywordInput
+
+    val filterType: StateFlow<Int> = filterTypeFlow
 
     /** 是否允许前进到下一月（不超过系统当前月）。 */
     val canGoNextMonth: StateFlow<Boolean> = currentMonth
         .map { it < today }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    val uiState: StateFlow<HomeUiState> = currentMonth
-        .flatMapLatest { ym ->
-            repository.observeMonth(ym.year, ym.monthValue).map { records -> ym to records }
+    private val queryFlow = combine(currentMonth, filterTypeFlow, debouncedKeyword) { ym, type, keyword ->
+        Query(ym, type, keyword.trim())
+    }
+
+    val uiState: StateFlow<HomeUiState> = queryFlow
+        .flatMapLatest { query ->
+            combine(
+                repository.observeMonth(query.ym.year, query.ym.monthValue),
+                repository.observeMonthFiltered(
+                    year = query.ym.year,
+                    month = query.ym.monthValue,
+                    type = query.type,
+                    keyword = query.keyword
+                )
+            ) { all, filtered -> buildState(query, all, filtered) }
         }
-        .map { (ym, records) -> buildState(ym, records) }
         .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
@@ -68,16 +103,29 @@ class HomeViewModel(private val repository: LedgerRepository) : ViewModel() {
         currentMonth.update { if (it < today) it.plusMonths(1) else it }
     }
 
-    private fun buildState(ym: YearMonth, records: List<TransactionRecord>): HomeUiState {
+    fun setFilterType(type: Int) {
+        if (filterTypeFlow.value == type) return
+        filterTypeFlow.value = type
+    }
+
+    fun setSearchKeyword(keyword: String) {
+        keywordInput.value = keyword
+    }
+
+    private fun buildState(
+        query: Query,
+        all: List<TransactionRecord>,
+        filtered: List<TransactionRecord>
+    ): HomeUiState {
         var income = 0L
         var expense = 0L
-        records.forEach { record ->
+        all.forEach { record ->
             when (record.type) {
                 TxType.INCOME -> income += record.amountCents
                 TxType.EXPENSE -> expense += record.amountCents
             }
         }
-        val days = records
+        val days = filtered
             .groupBy { it.date }
             .entries
             .sortedByDescending { it.key }
@@ -90,13 +138,19 @@ class HomeViewModel(private val repository: LedgerRepository) : ViewModel() {
                 )
             }
         return HomeUiState(
-            year = ym.year,
-            month = ym.monthValue,
+            year = query.ym.year,
+            month = query.ym.monthValue,
             incomeText = Money.format(income),
             expenseText = Money.format(expense),
-            count = records.size,
-            days = days
+            count = all.size,
+            days = days,
+            monthEmpty = all.isEmpty(),
+            filterActive = query.type != TYPE_ALL || query.keyword.isNotEmpty()
         )
+    }
+
+    companion object {
+        const val TYPE_ALL = -1
     }
 }
 

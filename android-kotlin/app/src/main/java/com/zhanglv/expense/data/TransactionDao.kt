@@ -19,6 +19,13 @@ data class TransactionRow(
     @ColumnInfo(name = "created_ms") val createdMs: Long
 )
 
+/** 分类月度汇总行，金额单位：分。 */
+data class CategoryStatRow(
+    @ColumnInfo(name = "category") val category: String,
+    @ColumnInfo(name = "total_cents") val totalCents: Long,
+    @ColumnInfo(name = "cnt") val count: Int
+)
+
 @Dao
 interface TransactionDao {
 
@@ -39,6 +46,54 @@ interface TransactionDao {
         """
     )
     fun observeByMonth(startDay: Long, endDay: Long): Flow<List<TransactionRow>>
+
+    /**
+     * 带筛选的月度查询：type 传 -1 表示全部类型；keyword 为空串表示不筛选，
+     * 非空时在分类名与备注中做包含匹配（通配符已在调用方转义，ESCAPE '\'）。
+     */
+    @Query(
+        """
+        SELECT t.id AS id,
+               t.type AS type,
+               t.amount_cents AS amount_cents,
+               t.category_id AS category_id,
+               c.name AS category_name,
+               t.note AS note,
+               t.date_epoch_day AS date_epoch_day,
+               t.created_ms AS created_ms
+        FROM transactions t
+        INNER JOIN categories c ON c.id = t.category_id
+        WHERE t.date_epoch_day BETWEEN :startDay AND :endDay
+          AND (:type = -1 OR t.type = :type)
+          AND (:keyword = '' OR c.name LIKE :keyword ESCAPE '\' OR t.note LIKE :keyword ESCAPE '\')
+        ORDER BY t.date_epoch_day DESC, t.created_ms DESC, t.id DESC
+        """
+    )
+    fun observeByMonthFiltered(
+        startDay: Long,
+        endDay: Long,
+        type: Int,
+        keyword: String
+    ): Flow<List<TransactionRow>>
+
+    /** 指定类型、指定区间的分类汇总，按合计金额降序、分类名升序。 */
+    @Query(
+        """
+        SELECT c.name AS category,
+               SUM(t.amount_cents) AS total_cents,
+               COUNT(*) AS cnt
+        FROM transactions t
+        INNER JOIN categories c ON c.id = t.category_id
+        WHERE t.type = :type AND t.date_epoch_day BETWEEN :startDay AND :endDay
+        GROUP BY t.category_id, c.name
+        ORDER BY total_cents DESC, category ASC
+        """
+    )
+    fun observeCategoryStats(
+        type: Int,
+        startDay: Long,
+        endDay: Long
+    ): Flow<List<CategoryStatRow>>
 
     @Query(
         """

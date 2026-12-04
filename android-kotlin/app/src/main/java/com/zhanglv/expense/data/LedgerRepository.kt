@@ -2,6 +2,7 @@ package com.zhanglv.expense.data
 
 import androidx.room.withTransaction
 import com.zhanglv.expense.domain.CategoryRecord
+import com.zhanglv.expense.domain.CategoryStat
 import com.zhanglv.expense.domain.DateUtil
 import com.zhanglv.expense.domain.LedgerException
 import com.zhanglv.expense.domain.TransactionRecord
@@ -27,6 +28,48 @@ class LedgerRepository(
 
     fun observeCategories(type: TxType): Flow<List<CategoryRecord>> =
         categoryDao.observeByType(type.code).map { rows -> rows.map { it.toRecord() } }
+
+    /**
+     * 带筛选的月度账目：type 传 -1 表示全部类型；keyword 在分类名与备注中做包含匹配。
+     * 通配符在此转义，避免用户输入的 % 与 _ 影响匹配范围。
+     */
+    fun observeMonthFiltered(
+        year: Int,
+        month: Int,
+        type: Int,
+        keyword: String
+    ): Flow<List<TransactionRecord>> {
+        val startDay = DateUtil.toEpochDay(DateUtil.monthStart(year, month))
+        val endDay = DateUtil.toEpochDay(DateUtil.monthEnd(year, month))
+        val pattern = escapeLikePattern(keyword.trim())
+        return transactionDao.observeByMonthFiltered(startDay, endDay, type, pattern)
+            .map { rows -> rows.map { it.toRecord() } }
+    }
+
+    /** 指定类型、指定年月的分类汇总，按金额降序；percent 为整数四舍五入占比。 */
+    fun observeCategoryStats(
+        year: Int,
+        month: Int,
+        type: TxType
+    ): Flow<List<CategoryStat>> {
+        val startDay = DateUtil.toEpochDay(DateUtil.monthStart(year, month))
+        val endDay = DateUtil.toEpochDay(DateUtil.monthEnd(year, month))
+        return transactionDao.observeCategoryStats(type.code, startDay, endDay).map { rows ->
+            val total = rows.sumOf { it.totalCents }
+            rows.map { row ->
+                CategoryStat(
+                    name = row.category,
+                    totalCents = row.totalCents,
+                    count = row.count,
+                    percent = if (total > 0) {
+                        ((row.totalCents * 100 + total / 2) / total).toInt()
+                    } else {
+                        0
+                    }
+                )
+            }
+        }
+    }
 
     suspend fun getRecord(id: Long): TransactionRecord? = transactionDao.getById(id)?.toRecord()
 
@@ -131,6 +174,15 @@ private fun TransactionRow.toRecord(): TransactionRecord = TransactionRecord(
     createdMs = createdMs
 )
 
+/** 转义 LIKE 通配符，返回可用于 "LIKE ? ESCAPE '\'" 的包含匹配模式。 */
+private fun escapeLikePattern(keyword: String): String {
+    if (keyword.isEmpty()) return ""
+    val escaped = keyword
+        .replace("\\", "\\\\")
+        .replace("%", "\\%")
+        .replace("_", "\\_")
+    return "%$escaped%"
+}
 private fun CategoryEntity.toRecord(): CategoryRecord = CategoryRecord(
     id = id,
     type = TxType.fromCode(type) ?: TxType.EXPENSE,

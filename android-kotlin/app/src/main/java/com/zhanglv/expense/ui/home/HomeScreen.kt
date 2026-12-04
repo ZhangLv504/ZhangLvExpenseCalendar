@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,15 +14,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,16 +56,20 @@ fun HomeScreen(
     onAddRecord: () -> Unit,
     onEditRecord: (Long) -> Unit,
     onManageCategories: () -> Unit,
+    onOpenStats: (year: Int, month: Int) -> Unit,
     viewModel: HomeViewModel = viewModel(factory = HomeViewModelFactory(repository))
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val canGoNext by viewModel.canGoNextMonth.collectAsStateWithLifecycle()
+    val searchText by viewModel.searchKeyword.collectAsStateWithLifecycle()
+    val filterType by viewModel.filterType.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("张律记账") },
                 actions = {
+                    TextButton(onClick = { onOpenStats(state.year, state.month) }) { Text("统计") }
                     TextButton(onClick = onManageCategories) { Text("分类") }
                 }
             )
@@ -86,6 +96,45 @@ fun HomeScreen(
             )
             SummaryRow(incomeText = state.incomeText, expenseText = state.expenseText)
 
+            OutlinedTextField(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                value = searchText,
+                onValueChange = viewModel::setSearchKeyword,
+                placeholder = { Text("搜索分类或备注") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (searchText.isNotEmpty()) {
+                        IconButton(onClick = { viewModel.setSearchKeyword("") }) {
+                            Icon(Icons.Default.Clear, contentDescription = "清空搜索")
+                        }
+                    }
+                },
+                singleLine = true
+            )
+
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = filterType == HomeViewModel.TYPE_ALL,
+                    onClick = { viewModel.setFilterType(HomeViewModel.TYPE_ALL) },
+                    label = { Text("全部") }
+                )
+                FilterChip(
+                    selected = filterType == TxType.EXPENSE.code,
+                    onClick = { viewModel.setFilterType(TxType.EXPENSE.code) },
+                    label = { Text("支出") }
+                )
+                FilterChip(
+                    selected = filterType == TxType.INCOME.code,
+                    onClick = { viewModel.setFilterType(TxType.INCOME.code) },
+                    label = { Text("收入") }
+                )
+            }
+
             if (state.days.isEmpty()) {
                 Box(
                     modifier = Modifier
@@ -94,7 +143,11 @@ fun HomeScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "本月暂无账目\n点击右下角「记一笔」开始记录",
+                        text = if (state.monthEmpty) {
+                            "本月暂无账目\n点击右下角「记一笔」开始记录"
+                        } else {
+                            "没有符合条件的账目"
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -103,7 +156,7 @@ fun HomeScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)
+                    contentPadding = PaddingValues(bottom = 96.dp)
                 ) {
                     state.days.forEach { day ->
                         item(key = "day-${day.date}") {
@@ -153,7 +206,7 @@ private fun SummaryRow(incomeText: String, expenseText: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SummaryCard(
@@ -176,13 +229,13 @@ private fun SummaryCard(
     modifier: Modifier = Modifier,
     label: String,
     value: String,
-    valueColor: androidx.compose.ui.graphics.Color
+    valueColor: Color
 ) {
     Card(modifier = modifier) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
