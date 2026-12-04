@@ -36,6 +36,10 @@ android {
                 storePassword = signingProps.getProperty("storePassword")
                 keyAlias = signingProps.getProperty("keyAlias") ?: "zhanglv"
                 keyPassword = signingProps.getProperty("keyPassword")
+                // 与 Qt 版 1.0.x 交付包一致：v2 + v3 方案
+                enableV1Signing = false
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }

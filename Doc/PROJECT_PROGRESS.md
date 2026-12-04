@@ -8,7 +8,7 @@
 | 项         | 当前值                                                       |
 | ---------- | ------------------------------------------------------------ |
 | 当前里程碑 | **K2 — 已交付**（搜索筛选、月度汇总、分类统计，模拟器验收通过） |
-| 当前版本   | `android-kotlin` `1.1.0`（versionCode 15）；Qt 侧 `1.0.6`（versionCode 14）已冻结 |
+| 当前版本   | `android-kotlin` `1.1.0`（versionCode 15，正式签名包已交付）；Qt 侧 `1.0.6`（versionCode 14）已冻结 |
 | 下一步动作 | 进入 K3（月度预算、结余/日均、日历视图）。真机操作先遵守第 1.1 节安全契约 |
 
 ## 1. 环境契约（锁定）
@@ -74,6 +74,12 @@
 - 依赖注入使用手写 `AppContainer`（不引入 Hilt）；图表使用 Compose `Canvas` 自绘；单 Activity。
 - **全新账本**：不检测、不读取、不迁移旧 Qt 账本文件；新库文件名 `ledger_v2.db`。
 - 备份格式重新定义为 `schema=1`（全新语义）；旧版 1.0.6 的 JSON 备份由 K5 的**临时导入器**读取，导入完成后可移除（独立单文件、单调用点、不写入新备份格式）。
+- **发包策略（2026-12-05 起）**：每个 K 阶段结束递增版本号并出正式签名包，归档 `dist/` + 更新 `dist/README.md` + 打附注标签。
+  - K2 = `1.1.0`（versionCode 15，已交付）
+  - K3 = `1.2.0`（versionCode 16）
+  - K4 = `1.3.0`（versionCode 17）
+  - K5 = `1.4.0`（versionCode 18）
+  - 版本号在 `android-kotlin/app/build.gradle.kts` 的 `versionCode` / `versionName` 修改，构建命令 `gradlew.bat :app:assembleRelease`（签名自动取自 `signing/`）。
 
 #### K0 验收（1.1.0 / versionCode 15）
 
@@ -145,6 +151,14 @@
 | 分类统计（收入） | 本月收入 1000.00 共 1 笔；工资 1000.00 占比 100% |
 
 收尾：验收后已 `scripts/device.sh uninstall` 并确认无残留，模拟器已关闭。
+
+#### K2 交付包（1.1.0 / versionCode 15）
+
+- 文件：`dist/zhanglv-expense-1.1.0-universal-release.apk`（6.96 MB，含 arm64-v8a / armeabi-v7a / x86 / x86_64）
+- 签名：正式 keystore，v2 + v3 通过，证书 SHA-256 `533e05f4…`，可覆盖 1.0.x
+- SHA-256：`c4eeac7e0178c694f8382e754d47d0b0c4c235aa18ecc01e832d24b6a00b0de7`
+- 标签：`v1.1.0`
+- 冒烟：模拟器安装并启动正常，首页与空账本渲染正常（正式包与 debug 包代码一致，K2 功能验收在 debug 包上完成）
 
 ## 3. 架构与目录
 
