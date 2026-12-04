@@ -10,6 +10,7 @@ class AppContainer(context: Context) {
     val database: LedgerDatabase = LedgerDatabase.build(context.applicationContext)
 
     val repository: LedgerRepository = LedgerRepository(
+        db = database,
         categoryDao = database.categoryDao(),
         transactionDao = database.transactionDao()
     )

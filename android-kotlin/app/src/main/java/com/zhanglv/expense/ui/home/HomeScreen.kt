@@ -1,74 +1,173 @@
 package com.zhanglv.expense.ui.home
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.Card
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zhanglv.expense.data.LedgerRepository
+import com.zhanglv.expense.domain.TransactionRecord
+import com.zhanglv.expense.domain.TxType
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     repository: LedgerRepository,
+    onAddRecord: () -> Unit,
+    onEditRecord: (Long) -> Unit,
+    onManageCategories: () -> Unit,
     viewModel: HomeViewModel = viewModel(factory = HomeViewModelFactory(repository))
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val canGoNext by viewModel.canGoNextMonth.collectAsStateWithLifecycle()
 
-    Surface(modifier = Modifier.fillMaxSize()) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("张律记账") },
+                actions = {
+                    TextButton(onClick = onManageCategories) { Text("分类") }
+                }
+            )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = onAddRecord,
+                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                text = { Text("记一笔") }
+            )
+        }
+    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(innerPadding)
         ) {
-            Text(
-                text = "张律记账",
-                style = MaterialTheme.typography.titleLarge
+            MonthNavigator(
+                year = state.year,
+                month = state.month,
+                canGoNext = canGoNext,
+                onPrevious = viewModel::previousMonth,
+                onNext = viewModel::nextMonth
             )
-            Text(
-                text = "${state.year}年${state.month}月",
-                style = MaterialTheme.typography.titleMedium
-            )
+            SummaryRow(incomeText = state.incomeText, expenseText = state.expenseText)
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                SummaryCard(
-                    modifier = Modifier.weight(1f),
-                    label = "收入",
-                    value = state.incomeText
-                )
-                SummaryCard(
-                    modifier = Modifier.weight(1f),
-                    label = "支出",
-                    value = state.expenseText
-                )
+            if (state.days.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "本月暂无账目\n点击右下角「记一笔」开始记录",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)
+                ) {
+                    state.days.forEach { day ->
+                        item(key = "day-${day.date}") {
+                            DayHeader(day)
+                        }
+                        items(day.records, key = { "tx-${it.id}" }) { record ->
+                            RecordRow(record = record, onClick = { onEditRecord(record.id) })
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        }
+                    }
+                }
             }
-
-            Text(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                text = if (state.count == 0) "本月暂无账目" else "本月共 ${state.count} 笔",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
         }
+    }
+}
+
+@Composable
+private fun MonthNavigator(
+    year: Int,
+    month: Int,
+    canGoNext: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        IconButton(onClick = onPrevious) {
+            Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "上个月")
+        }
+        Text(
+            text = "${year}年${month}月",
+            style = MaterialTheme.typography.titleMedium
+        )
+        IconButton(onClick = onNext, enabled = canGoNext) {
+            Icon(Icons.Default.KeyboardArrowRight, contentDescription = "下个月")
+        }
+    }
+}
+
+@Composable
+private fun SummaryRow(incomeText: String, expenseText: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        SummaryCard(
+            modifier = Modifier.weight(1f),
+            label = "收入",
+            value = incomeText,
+            valueColor = MaterialTheme.colorScheme.primary
+        )
+        SummaryCard(
+            modifier = Modifier.weight(1f),
+            label = "支出",
+            value = expenseText,
+            valueColor = MaterialTheme.colorScheme.error
+        )
     }
 }
 
@@ -76,14 +175,14 @@ fun HomeScreen(
 private fun SummaryCard(
     modifier: Modifier = Modifier,
     label: String,
-    value: String
+    value: String,
+    valueColor: androidx.compose.ui.graphics.Color
 ) {
     Card(modifier = modifier) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
@@ -93,8 +192,91 @@ private fun SummaryCard(
             )
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleLarge
+                style = MaterialTheme.typography.titleLarge,
+                color = valueColor
             )
         }
     }
+}
+
+@Composable
+private fun DayHeader(day: DayGroup) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = dayLabel(day.date),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (day.incomeCents > 0) {
+                Text(
+                    text = "收 ${day.incomeText}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (day.expenseCents > 0) {
+                Text(
+                    text = "支 ${day.expenseText}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecordRow(record: TransactionRecord, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = record.categoryName,
+                style = MaterialTheme.typography.bodyLarge
+            )
+            if (record.note.isNotBlank()) {
+                Text(
+                    text = record.note,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Text(
+            text = record.signedAmountText,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (record.type == TxType.EXPENSE) {
+                MaterialTheme.colorScheme.error
+            } else {
+                MaterialTheme.colorScheme.primary
+            }
+        )
+    }
+}
+
+private fun dayLabel(date: LocalDate): String {
+    val weekday: DayOfWeek = date.dayOfWeek
+    val weekdayText = weekday.getDisplayName(TextStyle.SHORT, Locale.CHINA)
+    return String.format(
+        Locale.CHINA,
+        "%d月%02d日 %s",
+        date.monthValue,
+        date.dayOfMonth,
+        weekdayText
+    )
 }
