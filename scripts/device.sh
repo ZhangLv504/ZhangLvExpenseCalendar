@@ -172,7 +172,19 @@ cmd_check() {
 cmd_start() {
     require_single_device
     is_installed || die "未安装 $PKG，请先 install"
-    safe_adb shell am start -n "$PKG/org.qtproject.qt.android.bindings.QtActivity"
+    # 优先启动 Kotlin 版入口；旧 Qt 版回退 QtActivity
+    if safe_adb shell am start -n "$PKG/.MainActivity" | grep -q "Error"; then
+        safe_adb shell am start -n "$PKG/org.qtproject.qt.android.bindings.QtActivity"
+    fi
+}
+
+# ---------- 只读查询开机完成状态（轮询等待模拟器就绪） ----------
+cmd_booted() {
+    require_single_device
+    local value
+    value=$(safe_adb shell getprop sys.boot_completed | tr -d '\r')
+    info "sys.boot_completed=$value"
+    [[ "$value" == "1" ]]
 }
 
 cmd_stop() {
@@ -229,6 +241,7 @@ usage() {
   install <APK路径>    校验设备/包名/ABI 后安装本应用
   uninstall            严格卸载本应用 com.zhanglv.expense 并验证清除
   start / stop         启动 / 强制结束本应用
+  booted               只读查询 sys.boot_completed 是否为 1
   shot <本机png路径>   截图并拉取到本机
   push <本机文件> /sdcard/Download/<文件名>  仅向用户目录推送验收素材
   ui tap|swipe|text|key 仅模拟器允许的 UI 自动化（真机一律拒绝）
@@ -244,6 +257,7 @@ case "${1:-}" in
     install)   cmd_install "${2:-}" ;;
     uninstall) cmd_uninstall ;;
     start)     cmd_start ;;
+    booted)    cmd_booted ;;
     stop)      cmd_stop ;;
     shot)      cmd_shot "${2:-}" ;;
     push)      cmd_push "${2:-}" "${3:-}" ;;
