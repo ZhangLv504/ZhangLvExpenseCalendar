@@ -1,0 +1,16 @@
+package com.zhanglv.expense.data
+
+import androidx.room.Dao
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface CategoryDao {
+
+    /** 指定类型的全部分类（内置在前，自定义在后）。 */
+    @Query("SELECT * FROM categories WHERE type = :type ORDER BY builtin DESC, sort_order ASC, id ASC")
+    fun observeByType(type: Int): Flow<List<CategoryEntity>>
+
+    @Query("SELECT COUNT(*) FROM categories")
+    suspend fun countAll(): Int
+}

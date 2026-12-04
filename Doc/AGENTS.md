@@ -5,9 +5,11 @@
 ## 核心工作流与技术路线准则
 
 1. **绝对技术路线约束**：
-   - 必须严格遵循 **Qt 6.8.3 + QML + C++17 + CMake + SQLite (`Qt6::Sql`)** 的架构。
-   - Android 适配层（如 SAF 文件导入导出、应用图标与系统栏适配）可使用少量 Kotlin/Java/JNI。
-   - **禁止**擅自修改技术路线，不允许改写为 Kotlin + Compose 或 Flutter，也不允许只提供网页或纯桌面演示版本。
+   - 当前路线（2026-12-04 起，用户决定）：**Kotlin + Jetpack Compose + Room(SQLite) + Gradle**，工程位于 `android-kotlin/`，包名 `com.zhanglv.expense` 不变。
+   - 金额全链路 `Long`（分），禁止 `Float/Double`；日期以 `epochDay` 存储；分类以外键引用。
+   - 依赖注入使用手写 `AppContainer`；图表使用 Compose `Canvas` 自绘；单 Activity。
+   - **旧 Qt 路线（Qt 6.8.3 + QML + C++17 + CMake）已冻结**：`src/`、`tests/`、`CMakeLists.txt`、`android/` 仅作回退与对照，不再新增功能，也不再产出交付包。
+   - **禁止**擅自修改技术路线，不允许改写为 Flutter/React Native/Web，也不允许只提供网页或纯桌面演示版本。
 2. **直接生成，拒绝反问**：接收到开发需求后，跳过原理讲解。直接给出包含完整逻辑的代码。
 3. **分阶段与真实交付**：
    - 必须按 `PROJECT_PROGRESS.md` 中的里程碑（M0–M5）逐模块开发。

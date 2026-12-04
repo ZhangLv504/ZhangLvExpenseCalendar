@@ -52,3 +52,33 @@ set ANDROID_SDK_ROOT=E:\Software\Android\Sdk
   "platforms;android-35" "build-tools;35.0.0" "platform-tools" ^
   "cmdline-tools;latest" "ndk;26.1.10909125" "emulator" ^
   "extras;google;usb_driver" "system-images;android-35;google_apis_playstore;x86_64"
+```
+
+---
+
+## 3. Kotlin 新路线工具链（`android-kotlin/`，2026-12-04 起）
+
+| 项                             | 锁定值                                          | 说明                                              |
+| ------------------------------ | ----------------------------------------------- | ------------------------------------------------- |
+| Gradle                         | 8.10（wrapper 已入库）                          | 本机已有缓存发行版，无需额外安装                  |
+| AGP                            | 8.6.0                                           | 兼容 Gradle 8.10 与 compileSdk 35                 |
+| Kotlin / KSP                   | 2.0.21 / 2.0.21-1.0.28                          | Compose 编译器插件与 Kotlin 同版本                 |
+| Compose BOM                    | 2024.10.01                                      | Material3 + ui + ui-graphics + tooling-preview    |
+| Room                           | 2.6.1                                           | KSP 生成，schema 导出到 `app/schemas/`             |
+| compileSdk / minSdk / targetSdk | 35 / 26 / 34                                   | minSdk/targetSdk 与 Qt 侧保持一致                  |
+| JDK                            | 21.0.12.1（`D:\AiSoftware\jdk-21.0.12.1`）      | 构建前需设置 `JAVA_HOME`                          |
+| Android SDK                    | `E:\Software\Android\Sdk`                       | 写在 `android-kotlin/local.properties`（不入库）  |
+| 包名 / 版本                    | `com.zhanglv.expense` / 1.1.0（versionCode 15） | 承接 Qt 侧 1.0.6（versionCode 14）                |
+| 签名                           | 沿用 `signing/zhanglv-release.jks`              | `signing/keystore.properties` 存在时自动启用 release 签名 |
+
+### 构建与测试命令
+
+```bat
+set JAVA_HOME=D:\AiSoftware\jdk-21.0.12.1
+cd android-kotlin
+gradlew.bat :app:testDebugUnitTest      :: 纯 JVM 单测（domain 层）
+gradlew.bat :app:assembleDebug          :: 调试包
+gradlew.bat :app:assembleRelease        :: 正式签名包（需 signing/ 存在）
+```
+
+> 验收口径变化：Qt 侧的「桌面 ctest」不再适用。新口径为「JVM 单测 + 模拟器 instrumented 测试」。
