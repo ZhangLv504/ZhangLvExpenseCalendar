@@ -32,7 +32,8 @@
      - 交付包：dist/zhanglv-expense-<version>-<abi>-debug.apk（versionCode N）
      ```
    - **交付 APK 不入库**：APK 只在本机 `dist/` 留备份，文件名带版本号、禁止覆盖旧版；仓库只提交 `dist/README.md` 版本清单（含 SHA-256 与标签），`.gitignore` 已忽略 `dist/*` 与 `*.apk`。
-   - 每次提交新版本时同步做三件事：① 在 `dist/README.md` 追加一行（版本 / versionCode / ABI / SHA-256 / 标签）；② 打附注标签 `git tag -a v<version> -m "<里程碑>: <说明>"`；③ 推送时用 `git push origin main --follow-tags`。
+   - 每次提交新版本时同步做三件事：① 在 `dist/README.md` 追加一行（版本 / versionCode / ABI / SHA-256 / 标签）；② 打附注标签 `git tag -a v<version> -m "<里程碑>: <说明>"`；③ **新建阶段分支并推送**：`git checkout -b <分支，如 feat/kotlin-k<N>>` 后执行 `git push -u origin <分支> --follow-tags`。
+   - **默认不直接推 `main`**（2026-12-05 用户要求）：每个阶段新建分支推送，`main` 仅保留历史，合并策略由用户决定。
    - 验收未通过（编译失败、崩溃、数据丢失、假功能）时**不得**提交为里程碑完成，只允许提交带 `wip:` 前缀的中间态且必须在提交信息里写明未通过项。
 
 ## 真机操作安全红线（绝对硬约束）
