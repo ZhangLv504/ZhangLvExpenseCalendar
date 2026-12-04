@@ -83,6 +83,10 @@ public:
     // 金额一律为整数分：QML 只把分作为图表纵坐标使用，不做任何金额运算。
     Q_INVOKABLE QVariantList monthTotalsSeries(int count) const;
 
+    // 当月每日支出序列（含无账目日，按日升序）：
+    // [{day, label, cents, text}]，金额以整数分提供，QML 只用于图形坐标。
+    Q_INVOKABLE QVariantList monthDailyExpenseSeries() const;
+
     // 月度预算：未设置时 budgetText 返回空串；setBudget 的 amountText 为元字符串，
     // 传空串表示清除预算。
     Q_INVOKABLE QString budgetText(int type) const;

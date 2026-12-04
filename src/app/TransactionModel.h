@@ -21,7 +21,9 @@ public:
         AmountTextRole,
         CategoryRole,
         NoteRole,
-        TimeTextRole
+        TimeTextRole,
+        DayTextRole,
+        DayLabelRole
     };
     Q_ENUM(Roles)
 

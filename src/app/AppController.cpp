@@ -6,6 +6,7 @@
 #include <QVariant>
 #include <QFile>
 #include <QFileDialog>
+#include <QHash>
 #include <QStandardPaths>
 #include <QUrl>
 
@@ -336,6 +337,30 @@ QString AppController::dailyAverageText() const
 {
     const int days = QDate(m_year, m_month, 1).daysInMonth();
     return Money::format(m_expenseCents / days);
+}
+
+QVariantList AppController::monthDailyExpenseSeries() const
+{
+    QVariantList list;
+    if (!m_db || !m_db->isOpen())
+        return list;
+
+    const int days = QDate(m_year, m_month, 1).daysInMonth();
+    QHash<int, std::int64_t> byDay;
+    const QVector<DaySummary> summaries = m_db->monthDailySummary(m_year, m_month, nullptr);
+    for (const DaySummary &d : summaries)
+        byDay.insert(d.day, d.expenseCents);
+
+    for (int day = 1; day <= days; ++day) {
+        const std::int64_t cents = byDay.value(day, 0);
+        QVariantMap m;
+        m.insert(QStringLiteral("day"), day);
+        m.insert(QStringLiteral("label"), QString::number(day) + QStringLiteral("日"));
+        m.insert(QStringLiteral("cents"), QVariant::fromValue(cents));
+        m.insert(QStringLiteral("text"), Money::format(cents));
+        list.append(m);
+    }
+    return list;
 }
 
 QVariantMap AppController::monthDailyMap() const

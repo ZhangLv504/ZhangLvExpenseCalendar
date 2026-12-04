@@ -191,6 +191,18 @@ cmd_shot() {
     info "截图已保存: $local_path"
 }
 
+# ---------- 仅向用户目录推送验收素材 ----------
+cmd_push() {
+    local local_path="${1:-}"
+    local remote_path="${2:-}"
+    [[ -n "$local_path" && -n "$remote_path" ]] || die "用法: device.sh push <本机文件> /sdcard/Download/<文件名>"
+    [[ -f "$local_path" ]] || die "本机文件不存在: $local_path"
+    [[ "$remote_path" == /sdcard/Download/* ]] || die "只允许推送到 /sdcard/Download 目录"
+    require_single_device
+    safe_adb push "$local_path" "$remote_path"
+    info "已推送验收素材: $remote_path"
+}
+
 # ---------- 模拟器 UI 自动化（真机绝对拒绝） ----------
 cmd_ui() {
     require_emulator
@@ -218,6 +230,7 @@ usage() {
   uninstall            严格卸载本应用 com.zhanglv.expense 并验证清除
   start / stop         启动 / 强制结束本应用
   shot <本机png路径>   截图并拉取到本机
+  push <本机文件> /sdcard/Download/<文件名>  仅向用户目录推送验收素材
   ui tap|swipe|text|key 仅模拟器允许的 UI 自动化（真机一律拒绝）
 
 安全保证：所有 adb 调用经过白名单；fastboot/root/pm clear/rm -rf/刷机等命令被硬拦截。
@@ -233,6 +246,7 @@ case "${1:-}" in
     start)     cmd_start ;;
     stop)      cmd_stop ;;
     shot)      cmd_shot "${2:-}" ;;
+    push)      cmd_push "${2:-}" "${3:-}" ;;
     ui)        shift; cmd_ui "$@" ;;
     -h|--help|help|"") usage ;;
     *) die "未知动作: $1（用 --help 查看用法）" ;;

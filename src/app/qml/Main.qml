@@ -191,10 +191,9 @@ ApplicationWindow {
         selectByMouse: true
         background: Rectangle {
             radius: 10
-            color: field.activeFocus ? "#FFFFFF" : "#FCFDFF"
+            color: "#FFFFFF"
             border.color: field.activeFocus ? theme.primary : theme.line
             border.width: field.activeFocus ? 2 : 1
-            Behavior on border.color { ColorAnimation { duration: 120 } }
         }
     }
 
@@ -487,6 +486,116 @@ ApplicationWindow {
         }
     }
 
+    component DailyExpenseChartCard: AppCard {
+        id: dailyCard
+        property var points: []
+        property string selectionText: ""
+
+        Layout.fillWidth: true
+        Layout.preferredHeight: 240
+        implicitHeight: 240
+
+        onPointsChanged: dailyCanvas.requestPaint()
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 10
+            spacing: 6
+
+            RowLayout {
+                Layout.fillWidth: true
+                Label {
+                    text: qsTr("当月每天消费")
+                    font.pixelSize: 14
+                    font.bold: true
+                }
+                Item { Layout.fillWidth: true }
+                Label {
+                    text: selectionText
+                    color: theme.expense
+                    font.pixelSize: 12
+                    font.bold: true
+                }
+            }
+
+            Canvas {
+                id: dailyCanvas
+                Layout.fillWidth: true
+                Layout.preferredHeight: 190
+                height: 190
+                contextType: "2d"
+                antialiasing: true
+
+                property real padLeft: 12
+                property real padRight: 12
+                property real padTop: 14
+                property real padBottom: 28
+
+                onPaint: {
+                    var ctx = getContext("2d");
+                    ctx.clearRect(0, 0, width, height);
+                    var plotW = width - padLeft - padRight;
+                    var plotH = height - padTop - padBottom;
+
+                    ctx.strokeStyle = theme.line;
+                    ctx.lineWidth = 1;
+                    for (var g = 0; g <= 3; ++g) {
+                        var gy = padTop + plotH * g / 3;
+                        ctx.beginPath();
+                        ctx.moveTo(padLeft, gy);
+                        ctx.lineTo(width - padRight, gy);
+                        ctx.stroke();
+                    }
+
+                    var pts = dailyCard.points;
+                    if (!pts || pts.length === 0) {
+                        ctx.fillStyle = theme.textSub;
+                        ctx.font = "12px sans-serif";
+                        ctx.textAlign = "center";
+                        ctx.fillText(qsTr("暂无每日消费数据"), width / 2, height / 2);
+                        return;
+                    }
+
+                    var maxCents = 1;
+                    for (var m = 0; m < pts.length; ++m) {
+                        if (pts[m].cents > maxCents) maxCents = pts[m].cents;
+                    }
+                    maxCents = maxCents * 1.2;
+
+                    var slotW = plotW / pts.length;
+                    var barW = Math.max(3, Math.min(12, slotW * 0.62));
+                    for (var i = 0; i < pts.length; ++i) {
+                        var h = plotH * pts[i].cents / maxCents;
+                        var x = padLeft + slotW * i + (slotW - barW) / 2;
+                        var y = padTop + plotH - h;
+                        ctx.fillStyle = pts[i].cents > 0 ? theme.expense : theme.line;
+                        ctx.fillRect(x, y, barW, h > 0 ? h : 1);
+
+                        ctx.textAlign = "center";
+                        ctx.fillStyle = theme.textSub;
+                        ctx.font = "9px sans-serif";
+                        if (i % 5 === 0 || i === pts.length - 1)
+                            ctx.fillText(pts[i].label, x + barW / 2, height - 8);
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: {
+                        var pts = dailyCard.points;
+                        if (!pts || pts.length === 0) return;
+                        var plotW = dailyCanvas.width - dailyCanvas.padLeft - dailyCanvas.padRight;
+                        var slotW = plotW / pts.length;
+                        var idx = Math.floor((mouse.x - dailyCanvas.padLeft) / slotW);
+                        if (idx < 0) idx = 0;
+                        if (idx >= pts.length) idx = pts.length - 1;
+                        dailyCard.selectionText = pts[idx].label + "  " + pts[idx].text;
+                    }
+                }
+            }
+        }
+    }
+
     component CategoryPieCard: AppCard {
         id: pieCard
         property int chartType: 0
@@ -655,6 +764,10 @@ ApplicationWindow {
         id: listPage
         Page {
             background: Rectangle { color: "transparent" }
+            property var dailyMap: ({})
+
+            function reloadDailyMap() { dailyMap = app.monthDailyMap() }
+
             header: AppToolBar {
                 AppHeaderRow {
                     SquareArrowButton {
@@ -764,16 +877,29 @@ ApplicationWindow {
                         id: searchField
                         Layout.fillWidth: true
                         placeholderText: qsTr("搜索分类或备注")
-                        onTextChanged: app.searchKeyword = text
+                        // 防抖：连续输入时不在每个字符都重置模型，避免列表闪烁。
+                        onTextChanged: {
+                            if (searchField.text === app.searchKeyword) return;
+                            searchDebounce.restart();
+                        }
                     }
+                }
+                Timer {
+                    id: searchDebounce
+                    interval: 260
+                    onTriggered: app.searchKeyword = searchField.text
                 }
                 Connections {
                     target: app
                     function onFilterChanged() {
                         typeFilter.currentIndex = app.filterType + 1
-                        searchField.text = app.searchKeyword
+                        if (searchField.text !== app.searchKeyword)
+                            searchField.text = app.searchKeyword
                     }
+                    function onMonthChanged() { reloadDailyMap() }
+                    function onSummaryChanged() { reloadDailyMap() }
                 }
+                Component.onCompleted: reloadDailyMap()
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -802,6 +928,51 @@ ApplicationWindow {
                         anchors.fill: parent
                         clip: true
                         model: app.model
+                        section.property: "dayText"
+                        section.criteria: ViewSection.FullString
+                        section.labelPositioning: ViewSection.InlineLabels | ViewSection.CurrentLabelAtStart
+                        section.delegate: Rectangle {
+                            width: ListView.view.width
+                            height: 34
+                            color: theme.canvas
+
+                            function sectionParts() {
+                                var parts = String(section).split("-");
+                                return { year: Number(parts[0]), month: Number(parts[1]), day: Number(parts[2]) };
+                            }
+                            function dayInfo() {
+                                var p = sectionParts();
+                                return dailyMap[String(p.day)] || {};
+                            }
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: {
+                                        var p = sectionParts();
+                                        var weekday = ["日", "一", "二", "三", "四", "五", "六"][
+                                            new Date(p.year, p.month - 1, p.day).getDay()];
+                                        return p.month + qsTr("月") + p.day + qsTr("日 周") + weekday;
+                                    }
+                                    color: theme.textMain
+                                    font.pixelSize: 12
+                                    font.bold: true
+                                }
+                                Label {
+                                    color: theme.income
+                                    font.pixelSize: 11
+                                    text: dayInfo().incomeText ? qsTr("收 ") + dayInfo().incomeText : ""
+                                }
+                                Label {
+                                    color: theme.expense
+                                    font.pixelSize: 11
+                                    text: dayInfo().expenseText ? qsTr("支 ") + dayInfo().expenseText : ""
+                                }
+                            }
+                        }
                         delegate: Item {
                             width: ListView.view.width
                             height: 72
@@ -864,7 +1035,7 @@ ApplicationWindow {
                                     }
                                     Label {
                                         width: parent.width
-                                        text: (model.note ? model.note + "  " : "") + model.timeText
+                                        text: model.note ? model.note : qsTr(" ")
                                         font.pixelSize: 11
                                         color: theme.textSub
                                         elide: Text.ElideRight
@@ -910,7 +1081,8 @@ ApplicationWindow {
     Component {
         id: editPage
         Page {
-            background: Rectangle { color: "transparent" }
+            // 不透明背景：软键盘 adjustResize 时减少透明层重绘导致的一闪
+            background: Rectangle { color: theme.canvas }
             property bool isNew: true
             property int row: -1
             property int selectedType: 0
@@ -1433,6 +1605,8 @@ ApplicationWindow {
             property var pieSlices: []
             property var trendPoints: []
             property string trendSelectionText: ""
+            property var dailyPoints: []
+            property string dailySelectionText: ""
             readonly property var chartColors: [
                 "#5C6BC0", "#26A69A", "#EF5350", "#FFA726", "#7E57C2",
                 "#42A5F5", "#66BB6A", "#EC407A", "#8D6E63", "#9CCC65"
@@ -1474,6 +1648,18 @@ ApplicationWindow {
                 trendPoints = points;
                 var latest = points.length > 0 ? points[points.length - 1] : null;
                 trendSelectionText = latest ? latest.year + qsTr("年") + latest.label + "  " + latest.text : "";
+
+                var dailySeries = app.monthDailyExpenseSeries();
+                var daily = [];
+                for (var d = 0; d < dailySeries.length; ++d) {
+                    daily.push({
+                        label: dailySeries[d].label,
+                        cents: dailySeries[d].cents,
+                        text: dailySeries[d].text
+                    });
+                }
+                dailyPoints = daily;
+                dailySelectionText = qsTr("点选柱条查看当日金额");
 
                 totalLabel.text = app.monthTotalText(statsType);
                 countLabel.text = qsTr("共 ") + cnt + qsTr(" 笔");
@@ -1645,6 +1831,11 @@ ApplicationWindow {
                     selectionText: trendSelectionText
                 }
 
+                DailyExpenseChartCard {
+                    points: dailyPoints
+                    selectionText: dailySelectionText
+                }
+
                 CategoryPieCard {
                     chartType: statsType
                     slices: pieSlices
@@ -1731,6 +1922,8 @@ ApplicationWindow {
             property var pieSlices: []
             property var trendPoints: []
             property string trendSelectionLabel: ""
+            property var dailyPoints: []
+            property string dailySelectionText: ""
             readonly property var chartColors: [
                 "#5C6BC0", "#26A69A", "#EF5350", "#FFA726", "#7E57C2",
                 "#42A5F5", "#66BB6A", "#EC407A", "#8D6E63", "#9CCC65"
@@ -1766,6 +1959,18 @@ ApplicationWindow {
                 var latest = trendPoints.length > 0 ? trendPoints[trendPoints.length - 1] : null;
                 trendSelectionLabel = latest ? latest.year + qsTr("年") + latest.label + "  " + latest.text : "";
                 trendCanvas.requestPaint();
+
+                var dailySeries = app.monthDailyExpenseSeries();
+                var daily = [];
+                for (var d = 0; d < dailySeries.length; ++d) {
+                    daily.push({
+                        label: dailySeries[d].label,
+                        cents: dailySeries[d].cents,
+                        text: dailySeries[d].text
+                    });
+                }
+                dailyPoints = daily;
+                dailySelectionText = qsTr("点选柱条查看当日金额");
             }
 
             header: AppToolBar {
@@ -1951,6 +2156,11 @@ ApplicationWindow {
                                 }
                             }
                         }
+                    }
+
+                    DailyExpenseChartCard {
+                        points: dailyPoints
+                        selectionText: dailySelectionText
                     }
 
                     AppCard {
@@ -2214,9 +2424,9 @@ ApplicationWindow {
                                 anchors.fill: parent
                                 anchors.margins: 2
                                 spacing: 0
-                                Label {
+                                                              Label {
                                     horizontalAlignment: Qt.AlignHCenter
-                                    text: dayCell.inMonth ? String(dayCell.dayValue) : ""
+                                    text: dayCell.inMonth ? String(dayCell.dayValue) + qsTr("日") : ""
                                     font.pixelSize: 13
                                     font.bold: dayCell.dayValue === selectedDay
                                     color: dayCell.dayValue === selectedDay ? "#FFFFFF" : theme.textMain
