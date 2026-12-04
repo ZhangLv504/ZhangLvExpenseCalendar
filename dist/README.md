@@ -19,6 +19,7 @@ APK 不入库，仅在本机 `dist/` 保留备份。本文件记录每个交付�
 | 1.0.5 | 13 | arm64-v8a | `zhanglv-expense-1.0.5-arm64-v8a-release.apk` | `3077db26f50eee15d308f13992184415dccc4c0283e08d52a2fab1a14abd3acd` | `v1.0.5` | M5.5：修复软键盘遮挡保存按钮（manifest adjustResize + 表单可滚动、保存栏固定底部）、保存等主按钮加高至 52dp；正式签名 v2/v3，同证书可覆盖 1.0.4；模拟器 x86_64 验收通过（键盘不收起直接保存），真机未验证 |
 | 1.0.6 | 14 | arm64-v8a | `zhanglv-expense-1.0.6-arm64-v8a-release.apk` | `6b3001b6eac90196d6628245a0452b3ec036d7da97accd68ff89178b76f22828` | `v1.0.6` | M5.6：明细按天分组、当月每天消费柱状图、搜索防抖与输入闪烁缓解；正式签名 v2/v3，同证书可覆盖 1.0.5；模拟器完整手势验收未跑完，真机未验证 |
 | 1.1.0 | 15 | universal（arm64-v8a / armeabi-v7a / x86 / x86_64） | `zhanglv-expense-1.1.0-universal-release.apk` | `c4eeac7e0178c694f8382e754d47d0b0c4c235aa18ecc01e832d24b6a00b0de7` | `v1.1.0` | K0–K2：迁移到 Kotlin + Compose + Room 新架构，含记账闭环、分类管理、搜索筛选、分类统计；正式签名 v2/v3（同证书 533e05f4…，可覆盖 1.0.x）；模拟器 x86_64 验收通过，真机未验证 |
+| 1.2.0 | 16 | universal（arm64-v8a / armeabi-v7a / x86 / x86_64） | `zhanglv-expense-1.2.0-universal-release.apk` | `981fd636b9f5efdfc951acf5c52b4c67f0777ed83faac8eb3e76d935180921ba` | `v1.2.0` | K3：月度预算（设置/修改/清除、超支提示）、结余与日均支出、日历视图（每日收支、点选看当天明细、月份上限）；正式签名 v2/v3，可覆盖 1.1.0；模拟器 x86_64 验收通过，真机未验证 |
 
 > **架构分界**：1.1.0 起为 Kotlin + Jetpack Compose + Room 原生实现，Qt 版冻结在 1.0.6。
 > 新架构不读取旧 Qt 账本文件；旧版 JSON 备份的导入在 K5 以临时迁移器提供，导入完成后可移除。

@@ -12,6 +12,7 @@ class AppContainer(context: Context) {
     val repository: LedgerRepository = LedgerRepository(
         db = database,
         categoryDao = database.categoryDao(),
-        transactionDao = database.transactionDao()
+        transactionDao = database.transactionDao(),
+        budgetDao = database.budgetDao()
     )
 }

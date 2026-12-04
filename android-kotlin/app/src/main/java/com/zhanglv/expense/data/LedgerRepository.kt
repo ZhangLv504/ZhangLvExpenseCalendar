@@ -15,7 +15,8 @@ import java.time.LocalDate
 class LedgerRepository(
     private val db: LedgerDatabase,
     private val categoryDao: CategoryDao,
-    private val transactionDao: TransactionDao
+    private val transactionDao: TransactionDao,
+    private val budgetDao: BudgetDao
 ) {
 
     /** 指定年月的账目（按日期倒序），金额单位：分。 */
@@ -152,6 +153,24 @@ class LedgerRepository(
     suspend fun categoryCount(): Int = categoryDao.countAll()
 
     suspend fun transactionCount(): Int = transactionDao.countAll()
+
+    // ---- 月度预算 ----
+
+    /** 读取指定年月的预算（分）；未设置时返回 null。 */
+    fun observeBudget(year: Int, month: Int, type: TxType): Flow<Long?> =
+        budgetDao.observeAmount(year, month, type.code)
+
+    /** 设置/更新预算，金额必须大于 0。 */
+    suspend fun setBudget(year: Int, month: Int, type: TxType, amountCents: Long) {
+        if (month !in 1..12) throw LedgerException("无效的月份")
+        if (amountCents <= 0) throw LedgerException("预算金额必须大于 0")
+        budgetDao.upsert(BudgetEntity(year = year, month = month, type = type.code, amountCents = amountCents))
+    }
+
+    /** 清除指定年月的预算。 */
+    suspend fun clearBudget(year: Int, month: Int, type: TxType) {
+        budgetDao.delete(year, month, type.code)
+    }
 
     private fun requireValidAmount(amountCents: Long) {
         if (amountCents <= 0) throw LedgerException("金额必须大于 0")

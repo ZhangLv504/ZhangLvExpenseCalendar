@@ -56,6 +56,7 @@ fun HomeScreen(
     onAddRecord: () -> Unit,
     onEditRecord: (Long) -> Unit,
     onManageCategories: () -> Unit,
+    onOpenCalendar: (year: Int, month: Int) -> Unit,
     onOpenStats: (year: Int, month: Int) -> Unit,
     viewModel: HomeViewModel = viewModel(factory = HomeViewModelFactory(repository))
 ) {
@@ -69,6 +70,7 @@ fun HomeScreen(
             TopAppBar(
                 title = { Text("张律记账") },
                 actions = {
+                    TextButton(onClick = { onOpenCalendar(state.year, state.month) }) { Text("日历") }
                     TextButton(onClick = { onOpenStats(state.year, state.month) }) { Text("统计") }
                     TextButton(onClick = onManageCategories) { Text("分类") }
                 }

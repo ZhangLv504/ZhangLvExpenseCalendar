@@ -8,6 +8,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.zhanglv.expense.ui.calendar.CalendarScreen
 import com.zhanglv.expense.ui.category.CategoryScreen
 import com.zhanglv.expense.ui.edit.EditScreen
 import com.zhanglv.expense.ui.edit.NEW_RECORD_ID
@@ -35,6 +36,9 @@ class MainActivity : ComponentActivity() {
                                 navController.navigate("${Route.EDIT}/$id")
                             },
                             onManageCategories = { navController.navigate(Route.CATEGORIES) },
+                            onOpenCalendar = { year, month ->
+                                navController.navigate("${Route.CALENDAR}/$year/$month")
+                            },
                             onOpenStats = { year, month ->
                                 navController.navigate("${Route.STATS}/$year/$month")
                             }
@@ -71,6 +75,20 @@ class MainActivity : ComponentActivity() {
                             onBack = { navController.popBackStack() }
                         )
                     }
+                    composable(
+                        route = "${Route.CALENDAR}/{year}/{month}",
+                        arguments = listOf(
+                            navArgument("year") { type = NavType.IntType },
+                            navArgument("month") { type = NavType.IntType }
+                        )
+                    ) { entry ->
+                        CalendarScreen(
+                            repository = repository,
+                            year = entry.arguments?.getInt("year") ?: 0,
+                            month = entry.arguments?.getInt("month") ?: 0,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
                 }
             }
         }
@@ -81,5 +99,6 @@ class MainActivity : ComponentActivity() {
         const val EDIT = "edit"
         const val CATEGORIES = "categories"
         const val STATS = "stats"
+        const val CALENDAR = "calendar"
     }
 }

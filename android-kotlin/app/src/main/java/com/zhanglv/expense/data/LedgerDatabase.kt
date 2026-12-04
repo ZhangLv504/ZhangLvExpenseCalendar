@@ -17,6 +17,8 @@ abstract class LedgerDatabase : RoomDatabase() {
 
     abstract fun transactionDao(): TransactionDao
 
+    abstract fun budgetDao(): BudgetDao
+
     companion object {
         /** 新账本库文件名；与任何历史文件无关，本应用只读写这一个库。 */
         const val DB_NAME = "ledger_v2.db"
