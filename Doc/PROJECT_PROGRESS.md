@@ -80,6 +80,11 @@
   - K4 = `1.3.0`（versionCode 17）
   - K5 = `1.4.0`（versionCode 18）
   - 版本号在 `android-kotlin/app/build.gradle.kts` 的 `versionCode` / `versionName` 修改，构建命令 `gradlew.bat :app:assembleRelease`（签名自动取自 `signing/`）。
+- **仓库分支约定（2026-12-05 起）**：
+  - `main`：**已清空**，不再存放任何代码（提交 `b7eb774`）。
+  - `archive/qt`：Qt 版完整存档，停在最后一个 Qt 提交 `0a727b1`（1.0.6 / versionCode 14）。
+  - `feat/kotlin-k<N>`：Kotlin 新架构各阶段分支，当前 `feat/kotlin-k2`（含 1.1.0 交付）。
+  - 后续每个 K 阶段从上一阶段分支新建 `feat/kotlin-k<N>`，推该分支，不直接推 `main`。
 
 #### K0 验收（1.1.0 / versionCode 15）
 
