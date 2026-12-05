@@ -17,8 +17,11 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -33,6 +36,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -56,6 +62,7 @@ fun HomeScreen(
     onAddRecord: () -> Unit,
     onEditRecord: (Long) -> Unit,
     onManageCategories: () -> Unit,
+    onOpenBackup: () -> Unit,
     onOpenCalendar: (year: Int, month: Int) -> Unit,
     onOpenStats: (year: Int, month: Int) -> Unit,
     viewModel: HomeViewModel = viewModel(factory = HomeViewModelFactory(repository))
@@ -64,6 +71,7 @@ fun HomeScreen(
     val canGoNext by viewModel.canGoNextMonth.collectAsStateWithLifecycle()
     val searchText by viewModel.searchKeyword.collectAsStateWithLifecycle()
     val filterType by viewModel.filterType.collectAsStateWithLifecycle()
+    var menuExpanded by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -72,7 +80,30 @@ fun HomeScreen(
                 actions = {
                     TextButton(onClick = { onOpenCalendar(state.year, state.month) }) { Text("日历") }
                     TextButton(onClick = { onOpenStats(state.year, state.month) }) { Text("统计") }
-                    TextButton(onClick = onManageCategories) { Text("分类") }
+                    Box {
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "更多")
+                        }
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("分类管理") },
+                                onClick = {
+                                    menuExpanded = false
+                                    onManageCategories()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("备份与恢复") },
+                                onClick = {
+                                    menuExpanded = false
+                                    onOpenBackup()
+                                }
+                            )
+                        }
+                    }
                 }
             )
         },

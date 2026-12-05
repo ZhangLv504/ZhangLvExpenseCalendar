@@ -31,7 +31,7 @@ safe_adb() {
             ;;
         shell)
             case "${2:-}" in
-                getprop|dumpsys|screencap|screenrecord) ;;
+                getprop|dumpsys|screencap|screenrecord|uiautomator) ;;
                 input)
                     # 仅模拟器 UI 自动化验收使用，调用前必须经 require_emulator 校验
                     case "${3:-}" in
@@ -215,6 +215,22 @@ cmd_push() {
     info "已推送验收素材: $remote_path"
 }
 
+# ---------- 仅模拟器：导出 UI 层级（只读，用于坐标校准） ----------
+cmd_uidump() {
+    local local_path="${1:-}"
+    [[ -n "$local_path" ]] || die "用法: device.sh uidump <本机xml路径>"
+    require_emulator
+    safe_adb shell uiautomator dump /sdcard/zl_ui.xml >/dev/null
+    safe_adb pull /sdcard/zl_ui.xml "$local_path" >/dev/null
+    info "UI 层级已保存: $local_path"
+}
+
+# ---------- 只读查看最近日志（诊断用） ----------
+cmd_logcat() {
+    require_single_device
+    safe_adb logcat -d -t "${1:-200}"
+}
+
 # ---------- 从用户目录拉取验收产物（只读） ----------
 cmd_pull() {
     local remote_path="${1:-}"
@@ -257,6 +273,8 @@ usage() {
   shot <本机png路径>   截图并拉取到本机
   push <本机文件> /sdcard/Download/<文件名>  仅向用户目录推送验收素材
   pull /sdcard/Download/<文件名> <本机路径>  仅从用户目录拉取验收产物
+  logcat [行数]        只读查看最近设备日志（诊断用，默认 200 行）
+  uidump <本机xml路径> 仅模拟器：导出 UI 层级（只读，坐标校准用）
   ui tap|swipe|text|key 仅模拟器允许的 UI 自动化（真机一律拒绝）
 
 安全保证：所有 adb 调用经过白名单；fastboot/root/pm clear/rm -rf/刷机等命令被硬拦截。
@@ -275,6 +293,8 @@ case "${1:-}" in
     shot)      cmd_shot "${2:-}" ;;
     push)      cmd_push "${2:-}" "${3:-}" ;;
     pull)      cmd_pull "${2:-}" "${3:-}" ;;
+    logcat)    cmd_logcat "${2:-}" ;;
+    uidump)    cmd_uidump "${2:-}" ;;
     ui)        shift; cmd_ui "$@" ;;
     -h|--help|help|"") usage ;;
     *) die "未知动作: $1（用 --help 查看用法）" ;;

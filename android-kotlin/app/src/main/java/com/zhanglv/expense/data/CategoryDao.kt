@@ -29,4 +29,13 @@ interface CategoryDao {
 
     @Query("SELECT COUNT(*) FROM categories")
     suspend fun countAll(): Int
+
+    @Query("SELECT * FROM categories ORDER BY type ASC, sort_order ASC, id ASC")
+    suspend fun getAllOnce(): List<CategoryEntity>
+
+    @Insert
+    suspend fun insertAll(items: List<CategoryEntity>)
+
+    @Query("DELETE FROM categories")
+    suspend fun deleteAll()
 }

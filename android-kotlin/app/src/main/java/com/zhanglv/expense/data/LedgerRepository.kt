@@ -4,6 +4,10 @@ import androidx.room.withTransaction
 import com.zhanglv.expense.domain.CategoryRecord
 import com.zhanglv.expense.domain.CategoryStat
 import com.zhanglv.expense.domain.DateUtil
+import com.zhanglv.expense.domain.BackupBudget
+import com.zhanglv.expense.domain.BackupCategory
+import com.zhanglv.expense.domain.BackupData
+import com.zhanglv.expense.domain.BackupTransaction
 import com.zhanglv.expense.domain.LedgerException
 import com.zhanglv.expense.domain.MonthPoint
 import com.zhanglv.expense.domain.TransactionRecord
@@ -201,6 +205,65 @@ class LedgerRepository(
     /** 清除指定年月的预算。 */
     suspend fun clearBudget(year: Int, month: Int, type: TxType) {
         budgetDao.delete(year, month, type.code)
+    }
+
+    // ---- 完整备份 / 恢复 ----
+
+    suspend fun exportBackup(): BackupData = db.withTransaction {
+        val categories = categoryDao.getAllOnce()
+        val nameById = categories.associate { it.id to it.name }
+        BackupData(
+            categories = categories.map {
+                BackupCategory(it.id, it.type, it.name, it.builtin, it.sortOrder)
+            },
+            transactions = transactionDao.getAllOnce().map {
+                BackupTransaction(
+                    id = it.id,
+                    type = it.type,
+                    amountCents = it.amountCents,
+                    categoryId = it.categoryId,
+                    categoryName = nameById[it.categoryId].orEmpty(),
+                    note = it.note,
+                    dateEpochDay = it.dateEpochDay,
+                    createdMs = it.createdMs
+                )
+            },
+            budgets = budgetDao.getAllOnce().map {
+                BackupBudget(it.year, it.month, it.type, it.amountCents)
+            }
+        )
+    }
+
+    /** 覆盖式恢复；在同一事务内清空并重建三表，失败自动回滚。 */
+    suspend fun importBackup(data: BackupData) {
+        db.withTransaction {
+            transactionDao.deleteAll()
+            budgetDao.deleteAll()
+            categoryDao.deleteAll()
+            categoryDao.insertAll(
+                data.categories.map {
+                    CategoryEntity(it.id, it.type, it.name, it.builtin, it.sortOrder)
+                }
+            )
+            transactionDao.insertAll(
+                data.transactions.map {
+                    TransactionEntity(
+                        id = it.id,
+                        type = it.type,
+                        amountCents = it.amountCents,
+                        categoryId = it.categoryId,
+                        note = it.note,
+                        dateEpochDay = it.dateEpochDay,
+                        createdMs = it.createdMs
+                    )
+                }
+            )
+            budgetDao.insertAll(
+                data.budgets.map {
+                    BudgetEntity(it.year, it.month, it.type, it.amountCents)
+                }
+            )
+        }
     }
 
     private fun requireValidAmount(amountCents: Long) {

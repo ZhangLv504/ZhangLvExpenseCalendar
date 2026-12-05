@@ -1,0 +1,86 @@
+package com.zhanglv.expense.domain
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BackupCodecTest {
+
+    private fun sampleData(): BackupData = BackupData(
+        categories = listOf(
+            BackupCategory(id = 1, type = 0, name = "餐饮", builtin = true, sortOrder = 0),
+            BackupCategory(id = 2, type = 1, name = "工资", builtin = true, sortOrder = 0)
+        ),
+        transactions = listOf(
+            BackupTransaction(1, 0, 1234, 1, "餐饮", "早餐", 20400, 1765000000000),
+            BackupTransaction(2, 1, 500000, 2, "工资", "", 20401, 1765000000001)
+        ),
+        budgets = listOf(
+            BackupBudget(2026, 12, 0, 20000)
+        )
+    )
+
+    @Test
+    fun `构建后可原样解析`() {
+        val json = BackupCodec.build(sampleData(), exportedAt = 1765000000000)
+        assertTrue(BackupCodec.isNewFormat(json))
+        val parsed = BackupCodec.parse(json)
+        assertEquals(2, parsed.categories.size)
+        assertEquals(2, parsed.transactions.size)
+        assertEquals(1, parsed.budgets.size)
+        assertEquals(1234L, parsed.transactions[0].amountCents)
+        assertEquals("餐饮", parsed.transactions[0].categoryName)
+        assertEquals(20000L, parsed.budgets[0].amountCents)
+    }
+
+    @Test
+    fun `格式标识不符时拒绝`() {
+        val json = """{"format":"other","schema":1,"generator":"kotlin","categories":[],"transactions":[],"budgets":[]}"""
+        val error = runCatching { BackupCodec.parse(json) }.exceptionOrNull()
+        assertTrue(error is LedgerException)
+        assertTrue(error!!.message!!.contains("格式标识"))
+    }
+
+    @Test
+    fun `账目引用不存在的分类时拒绝`() {
+        val json = BackupCodec.build(
+            sampleData().copy(
+                transactions = listOf(
+                    BackupTransaction(1, 0, 1234, 99, "不存在", "", 20400, 1765000000000)
+                )
+            )
+        )
+        val error = runCatching { BackupCodec.parse(json) }.exceptionOrNull()
+        assertTrue(error is LedgerException)
+        assertTrue(error!!.message!!.contains("不存在的分类"))
+    }
+
+    @Test
+    fun `金额为零时拒绝`() {
+        val json = BackupCodec.build(
+            sampleData().copy(
+                transactions = listOf(
+                    BackupTransaction(1, 0, 0, 1, "餐饮", "", 20400, 1765000000000)
+                )
+            )
+        )
+        val error = runCatching { BackupCodec.parse(json) }.exceptionOrNull()
+        assertTrue(error is LedgerException)
+        assertTrue(error!!.message!!.contains("金额"))
+    }
+
+    @Test
+    fun `重复分类名称时拒绝`() {
+        val json = BackupCodec.build(
+            sampleData().copy(
+                categories = listOf(
+                    BackupCategory(1, 0, "餐饮", true, 0),
+                    BackupCategory(2, 0, "餐饮", false, 1)
+                )
+            )
+        )
+        val error = runCatching { BackupCodec.parse(json) }.exceptionOrNull()
+        assertTrue(error is LedgerException)
+        assertTrue(error!!.message!!.contains("分类名称重复"))
+    }
+}

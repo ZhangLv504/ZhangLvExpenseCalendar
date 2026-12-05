@@ -18,4 +18,13 @@ interface BudgetDao {
 
     @Query("DELETE FROM budgets WHERE year = :year AND month = :month AND type = :type")
     suspend fun delete(year: Int, month: Int, type: Int)
+
+    @Query("SELECT * FROM budgets ORDER BY year ASC, month ASC, type ASC")
+    suspend fun getAllOnce(): List<BudgetEntity>
+
+    @Insert
+    suspend fun insertAll(items: List<BudgetEntity>)
+
+    @Query("DELETE FROM budgets")
+    suspend fun deleteAll()
 }

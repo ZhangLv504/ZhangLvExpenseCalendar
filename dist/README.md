@@ -21,6 +21,7 @@ APK 不入库，仅在本机 `dist/` 保留备份。本文件记录每个交付�
 | 1.1.0 | 15 | universal（arm64-v8a / armeabi-v7a / x86 / x86_64） | `zhanglv-expense-1.1.0-universal-release.apk` | `c4eeac7e0178c694f8382e754d47d0b0c4c235aa18ecc01e832d24b6a00b0de7` | `v1.1.0` | K0–K2：迁移到 Kotlin + Compose + Room 新架构，含记账闭环、分类管理、搜索筛选、分类统计；正式签名 v2/v3（同证书 533e05f4…，可覆盖 1.0.x）；模拟器 x86_64 验收通过，真机未验证 |
 | 1.2.0 | 16 | universal（arm64-v8a / armeabi-v7a / x86 / x86_64） | `zhanglv-expense-1.2.0-universal-release.apk` | `981fd636b9f5efdfc951acf5c52b4c67f0777ed83faac8eb3e76d935180921ba` | `v1.2.0` | K3：月度预算（设置/修改/清除、超支提示）、结余与日均支出、日历视图（每日收支、点选看当天明细、月份上限）；正式签名 v2/v3，可覆盖 1.1.0；模拟器 x86_64 验收通过，真机未验证 |
 | 1.3.0 | 17 | universal（arm64-v8a / armeabi-v7a / x86 / x86_64） | `zhanglv-expense-1.3.0-universal-release.apk` | `170fccccddf7f6f3e2343cb1b7b8e1c452c8527b0417d57bd095a77dee4eba47` | `v1.3.0` | K4：近 6 月收支趋势图、当月每日消费图、支出分类饼图；CSV 导出（UTF-8 BOM、RFC4180、公式注入防护、SAF 保存）；正式签名 v2/v3，可覆盖 1.2.0；模拟器 x86_64 验收通过，真机未验证 |
+| 1.4.0 | 18 | universal（arm64-v8a / armeabi-v7a / x86 / x86_64） | `zhanglv-expense-1.4.0-universal-release.apk` | `bc2d35c8234a1821c16661885f04f2ef197af9411c5c74546dd45cc688ec9efc` | `v1.4.0` | K5：完整备份/恢复（SAF、覆盖前确认、整库事务）、临时导入旧 Qt JSON 备份（按分类名重建、预算兼容）；正式签名 v2/v3，可覆盖 1.3.0；模拟器 x86_64 验收通过（导出/新格式恢复/旧备份导入），真机未验证 |
 
 > **架构分界**：1.1.0 起为 Kotlin + Jetpack Compose + Room 原生实现，Qt 版冻结在 1.0.6。
 > 新架构不读取旧 Qt 账本文件；旧版 JSON 备份的导入在 K5 以临时迁移器提供，导入完成后可移除。

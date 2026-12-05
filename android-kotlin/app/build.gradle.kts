@@ -25,8 +25,8 @@ android {
         applicationId = "com.zhanglv.expense"
         minSdk = 26
         targetSdk = 34
-        versionCode = 17
-        versionName = "1.3.0"
+        versionCode = 18
+        versionName = "1.4.0"
     }
 
     signingConfigs {
@@ -93,4 +93,5 @@ dependencies {
     ksp(libs.androidx.room.compiler)
 
     testImplementation(libs.junit)
+    testImplementation("org.json:json:20231013")
 }

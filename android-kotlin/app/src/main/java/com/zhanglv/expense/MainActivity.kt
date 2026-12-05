@@ -8,6 +8,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.zhanglv.expense.ui.backup.BackupScreen
 import com.zhanglv.expense.ui.calendar.CalendarScreen
 import com.zhanglv.expense.ui.category.CategoryScreen
 import com.zhanglv.expense.ui.charts.ChartsScreen
@@ -37,6 +38,7 @@ class MainActivity : ComponentActivity() {
                                 navController.navigate("${Route.EDIT}/$id")
                             },
                             onManageCategories = { navController.navigate(Route.CATEGORIES) },
+                            onOpenBackup = { navController.navigate(Route.BACKUP) },
                             onOpenCalendar = { year, month ->
                                 navController.navigate("${Route.CALENDAR}/$year/$month")
                             },
@@ -58,6 +60,12 @@ class MainActivity : ComponentActivity() {
                     }
                     composable(Route.CATEGORIES) {
                         CategoryScreen(
+                            repository = repository,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+                    composable(Route.BACKUP) {
+                        BackupScreen(
                             repository = repository,
                             onBack = { navController.popBackStack() }
                         )
@@ -118,6 +126,7 @@ class MainActivity : ComponentActivity() {
         const val HOME = "home"
         const val EDIT = "edit"
         const val CATEGORIES = "categories"
+        const val BACKUP = "backup"
         const val STATS = "stats"
         const val CHARTS = "charts"
         const val CALENDAR = "calendar"

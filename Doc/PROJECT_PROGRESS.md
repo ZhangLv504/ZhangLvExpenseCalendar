@@ -7,9 +7,9 @@
 
 | 项         | 当前值                                                       |
 | ---------- | ------------------------------------------------------------ |
-| 当前里程碑 | **K4 — 已交付**（近 6 月趋势、每日消费、分类饼图、CSV 导出，模拟器验收通过） |
-| 当前版本   | `android-kotlin` `1.3.0`（versionCode 17，正式签名包已交付）；Qt 侧 `1.0.6` 存档于 `archive/qt` |
-| 下一步动作 | 进入 K5（完整备份/恢复、旧备份临时导入器），版本 `1.4.0` / 18。真机操作先遵守第 1.1 节安全契约 |
+| 当前里程碑 | **K5 — 已交付**（完整备份/恢复、旧 Qt JSON 备份临时导入，模拟器验收通过） |
+| 当前版本   | `android-kotlin` `1.4.0`（versionCode 18，正式签名包已交付）；Qt 侧 `1.0.6` 存档于 `archive/qt` |
+| 下一步动作 | K0–K5 路线全部完成；用户真机复验后，可在下一版本移除 `LegacyBackupImporter`。真机操作先遵守第 1.1 节安全契约 |
 
 ## 1. 环境契约（锁定）
 
@@ -64,7 +64,7 @@
 | K2     | 搜索筛选、月度汇总、分类统计                                          | 已交付 |
 | K3     | 月度预算、结余/日均、日历视图                                          | 已交付 |
 | K4     | 三张图表（趋势/每日消费/分类饼）、CSV 导出（SAF）                      | 已交付 |
-| K5     | 完整备份/恢复、**临时性旧 JSON 备份导入器**、签名发布、文档同步         | 未开始 |
+| K5     | 完整备份/恢复、**临时性旧 JSON 备份导入器**、签名发布、文档同步         | 已交付 |
 
 #### 新路线设计决策（已锁定）
 
@@ -83,7 +83,7 @@
 - **仓库分支约定（2026-12-05 起）**：
   - `main`：**已清空**，不再存放任何代码（提交 `b7eb774`）。
   - `archive/qt`：Qt 版完整存档，停在最后一个 Qt 提交 `0a727b1`（1.0.6 / versionCode 14）。
-  - `feat/kotlin-k<N>`：Kotlin 新架构各阶段分支，当前 `feat/kotlin-k2`（含 1.1.0 交付）。
+  - `feat/kotlin-k<N>`：Kotlin 新架构各阶段分支；`feat/kotlin-k2`（1.1.0）、`feat/kotlin-k3`（1.2.0）、`feat/kotlin-k4`（1.3.0）、当前 `feat/kotlin-k5`（1.4.0）。
   - 后续每个 K 阶段从上一阶段分支新建 `feat/kotlin-k<N>`，推该分支，不直接推 `main`。
 
 #### K0 验收（1.1.0 / versionCode 15）
@@ -226,6 +226,31 @@
 - SHA-256：`170fccccddf7f6f3e2343cb1b7b8e1c452c8527b0417d57bd095a77dee4eba47`
 - 标签：`v1.3.0`；分支：`feat/kotlin-k4`
 - 冒烟：正式包安装、启动、空账本首页正常；验收后已卸载并关闭模拟器
+
+#### K5 实现（完整备份/恢复 + 旧备份临时导入）
+
+- 新增 `domain/BackupData.kt` 与 `domain/BackupCodec.kt`：定义 `schema=1` 新备份格式（`format=zhanglv-expense-backup`、`generator=kotlin`），金额为整数分、日期为 `epochDay`，导出/解析严格校验格式、版本、字段范围、分类引用与重复项，失败抛「备份文件无效：…」。
+- 新增 `data/legacy/LegacyBackupImporter.kt`（**临时模块，导入完成后可整体删除**）：识别旧 Qt 备份（同 format/schema、无 `generator`；金额与 id 为字符串、分类仅名称），按 `(type, name)` 匹配或新建分类，`createdMs` 按本地时区折算 `epochDay`，旧预算 0 忽略。
+- `LedgerRepository` 新增 `exportBackup()` / `importBackup(data)`：恢复在 `withTransaction` 内先清空 transactions → budgets → categories，再按 categories → transactions → budgets 顺序插入并保留原 id；任何失败整体回滚。
+- 三个 DAO 各新增 `getAllOnce()` / `insertAll()` / `deleteAll()`。
+- 新增备份页 `backup`（首页 ⋮ → 备份与恢复）：导出用 SAF `CreateDocument("application/json")`，默认文件名 `zhanglv-backup-yyyyMMdd-HHmm.json`；导入用 `OpenDocument`，自动识别新旧格式，恢复前弹确认框显示「分类 X 个 · 账目 Y 笔 · 预算 Z 条」与覆盖警告；全程不申请存储权限。
+- 单测：新增 `BackupCodecTest` 5 项、`LegacyBackupImporterTest` 5 项，合计 **27 项全过**；为在 JVM 测试中使用 `org.json` 增加 `testImplementation("org.json:json:20231013")`，并在 `settings.gradle.kts` 增加阿里云 Maven Central 镜像解决 TLS 握手失败。
+
+#### K5 验收（Android 15 / x86_64 / versionCode 18）
+
+- 构建：`gradlew.bat :app:testDebugUnitTest :app:assembleRelease` 通过；单测 **27 项全过**。
+- 导出：备份页导出成功，文件 1.36 kB，内容含 `generator=kotlin`、15 个分类、2 笔账目、`budgets=[]`。
+- 新格式恢复：选择导出文件后确认框显示「分类 15 个 · 账目 2 笔 · 预算 0 条」；确认恢复后首页由 3 笔/支出 150.00 变为 2 笔（工资 +500.00、餐饮 -100.00），覆盖行为正确。
+- 旧版 Qt 备份导入：确认框标题「恢复旧版备份？」、统计「分类 2 个 · 账目 2 笔 · 预算 1 条」；恢复后首页 12月04日 分组显示 工资 +88.88 / 餐饮 -12.34（备注「旧备份」），统计页预算显示 50.00、剩余 37.66（已用 24%），分类按名称重建正确。
+- 正式包冒烟：安装 1.4.0（versionCode 18）启动正常、空账本首页正确；验收后已 `scripts/device.sh uninstall` 并关闭模拟器。
+
+#### K5 交付包（1.4.0 / versionCode 18）
+
+- 文件：`dist/zhanglv-expense-1.4.0-universal-release.apk`（7,037,790 字节，含 4 个 ABI）
+- 签名：v2 + v3 通过（v1 关闭），证书 SHA-256 `533e05f4…`，可覆盖 1.3.0
+- SHA-256：`bc2d35c8234a1821c16661885f04f2ef197af9411c5c74546dd45cc688ec9efc`
+- 标签：`v1.4.0`；分支：`feat/kotlin-k5`
+- 冒烟：正式包安装、启动正常；验收后已卸载并关闭模拟器
 
 ## 3. 架构与目录
 
@@ -548,6 +573,7 @@ ZhangLvExpense/
 
 ## 5. 变更日志
 
+- **K5 / 1.4.0（2026-12-05）**：Kotlin 新架构完整备份/恢复（`schema=1` JSON、SAF 导入导出、覆盖前确认与整库事务）；新增临时旧 Qt JSON 备份导入器（按分类名重建、预算兼容）；新增 `BackupCodecTest`/`LegacyBackupImporterTest` 共 10 项单测（累计 27 项全过）；模拟器 x86_64 验证导出、新格式覆盖恢复、旧备份导入与预算恢复；正式签名包 `dist/zhanglv-expense-1.4.0-universal-release.apk`（versionCode 18，v2/v3）已生成并冒烟；真机未验证。
 - **M5.6 / 1.0.6（2026-12-04）**：明细按天分组并显示当天收支汇总；统计页与图表页新增当月每天消费柱状图；搜索输入防抖、去掉输入框焦点动画、记账页背景改不透明以减少闪烁；桌面 5 套件全过，arm64 正式签名包已生成并验证；模拟器完整手势验收未跑完，真机未验证。
 - **M5.5 / 1.0.5（2026-12-03）**：修复软键盘遮挡「保存」按钮导致的"保存失败"（manifest 加 adjustResize；记一笔/编辑页表单改可滚动，错误提示与保存栏固定底部）；保存等主按钮加高至 52dp/16sp；桌面 5 套件全过，模拟器 x86_64 验证键盘不收起直接保存成功，arm64 正式签名包已生成并验证；真机未验证。
 - **M5.4 / 1.0.4（2026-12-03）**：修复明细与日历当天明细的金额参差（delegate 改纯 anchors，金额列固定宽贴右；根因：嵌套 ColumnLayout 的 fillWidth 在 Qt 6.8 被限制为 implicitWidth）；主界面与日历页年月标题改两行（年上/月下），日历翻月按钮统一为方形箭头；空备份提示改为「该备份没有账目（导出时账本为空）」并实测导出→恢复完整往返；桌面 5 套件全过，模拟器 x86_64 验收通过，arm64 正式签名包已生成并验证；真机未验证。
