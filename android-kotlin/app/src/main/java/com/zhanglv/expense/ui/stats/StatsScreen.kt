@@ -2,7 +2,10 @@ package com.zhanglv.expense.ui.stats
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -10,8 +13,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -31,7 +36,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -42,7 +49,17 @@ import com.zhanglv.expense.data.LedgerRepository
 import com.zhanglv.expense.domain.CategoryStat
 import com.zhanglv.expense.domain.CsvExporter
 import com.zhanglv.expense.domain.TxType
+import com.zhanglv.expense.ui.home.ZzzAcidGreen
+import com.zhanglv.expense.ui.home.ZzzAlertRed
+import com.zhanglv.expense.ui.home.ZzzBgDeep
+import com.zhanglv.expense.ui.home.ZzzBorderMuted
 import com.zhanglv.expense.ui.home.ZzzCategoryBadge
+import com.zhanglv.expense.ui.home.ZzzInkMuted
+import com.zhanglv.expense.ui.home.ZzzInkWhite
+import com.zhanglv.expense.ui.home.ZzzSignalOrange
+import com.zhanglv.expense.ui.home.ZzzSlotShape
+import com.zhanglv.expense.ui.home.ZzzSurface
+import com.zhanglv.expense.ui.home.zzzDotMatrix
 import com.zhanglv.expense.ui.theme.LedgerButton
 import com.zhanglv.expense.ui.theme.LedgerChip
 import com.zhanglv.expense.ui.theme.LedgerDialog
@@ -51,7 +68,9 @@ import com.zhanglv.expense.ui.theme.LedgerPanel
 import com.zhanglv.expense.ui.theme.LedgerSectionLabel
 import com.zhanglv.expense.ui.theme.LedgerTextField
 import com.zhanglv.expense.ui.theme.LedgerTopBar
-import com.zhanglv.expense.ui.theme.ZzzDisplayStyle
+import com.zhanglv.expense.ui.theme.ZzzItalicDisplayStyle
+import com.zhanglv.expense.ui.theme.ZzzProgressBar
+import com.zhanglv.expense.ui.theme.ZzzTopBarActionChip
 import com.zhanglv.expense.ui.theme.isZzzTheme
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
@@ -113,30 +132,64 @@ fun StatsScreen(
                 title = "统计",
                 onBack = onBack,
                 actions = {
-                    TextButton(onClick = onOpenCharts) { Text("图表") }
-                    TextButton(
-                        onClick = {
-                            exportLauncher.launch(
-                                String.format(Locale.US, "zhanglv-%d-%02d.csv", year, month)
-                            )
-                        }
-                    ) { Text("导出") }
+                    if (isZzzTheme) {
+                        ZzzTopBarActionChip(text = "图表", onClick = onOpenCharts, accent = true)
+                        ZzzTopBarActionChip(
+                            text = "导出",
+                            onClick = {
+                                exportLauncher.launch(
+                                    String.format(Locale.US, "zhanglv-%d-%02d.csv", year, month)
+                                )
+                            }
+                        )
+                    } else {
+                        TextButton(onClick = onOpenCharts) { Text("图表") }
+                        TextButton(
+                            onClick = {
+                                exportLauncher.launch(
+                                    String.format(Locale.US, "zhanglv-%d-%02d.csv", year, month)
+                                )
+                            }
+                        ) { Text("导出") }
+                    }
                 }
             )
         }
     ) { innerPadding ->
+        val zzz = isZzzTheme
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .then(if (zzz) Modifier.background(ZzzBgDeep).zzzDotMatrix() else Modifier)
                 .padding(innerPadding),
             contentPadding = PaddingValues(bottom = 24.dp)
         ) {
             item {
-                Text(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    text = "${state.year}年${state.month}月",
-                    style = MaterialTheme.typography.titleMedium
-                )
+                if (zzz) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            Modifier
+                                .width(4.dp)
+                                .height(16.dp)
+                                .background(ZzzAcidGreen, RoundedCornerShape(2.dp))
+                        )
+                        Text(
+                            text = "${state.year}年${state.month}月",
+                            style = ZzzItalicDisplayStyle.copy(fontSize = 17.sp, fontFeatureSettings = "tnum"),
+                            color = ZzzInkWhite
+                        )
+                    }
+                } else {
+                    Text(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        text = "${state.year}年${state.month}月",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
             }
             item {
                 Row(
@@ -196,7 +249,9 @@ fun StatsScreen(
             } else {
                 items(state.items, key = { it.name }) { stat ->
                     CategoryStatRow(stat = stat, expense = state.type == TxType.EXPENSE)
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    if (!zzz) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
                 }
             }
         }
@@ -258,14 +313,15 @@ private fun TotalCard(state: StatsUiState) {
             Text(
                 text = state.totalText,
                 style = if (isZzzTheme) {
-                    ZzzDisplayStyle.copy(fontSize = 34.sp)
+                    ZzzItalicDisplayStyle.copy(fontSize = 36.sp, fontFeatureSettings = "tnum")
                 } else {
                     MaterialTheme.typography.titleLarge
                 },
-                color = if (state.type == TxType.EXPENSE) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.primary
+                color = when {
+                    isZzzTheme && state.type == TxType.EXPENSE -> ZzzSignalOrange
+                    isZzzTheme -> ZzzAcidGreen
+                    state.type == TxType.EXPENSE -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.primary
                 }
             )
             Text(
@@ -306,35 +362,50 @@ private fun BudgetCard(
                 )
                 Text(
                     text = if (state.budgetSet) state.budgetText else "未设置",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (state.budgetOver) {
-                        MaterialTheme.colorScheme.error
+                    style = if (isZzzTheme) {
+                        ZzzItalicDisplayStyle.copy(fontSize = 18.sp, fontFeatureSettings = "tnum")
                     } else {
-                        MaterialTheme.colorScheme.onSurface
+                        MaterialTheme.typography.bodyLarge
+                    },
+                    color = when {
+                        state.budgetOver && isZzzTheme -> ZzzAlertRed
+                        state.budgetOver -> MaterialTheme.colorScheme.error
+                        isZzzTheme -> ZzzInkWhite
+                        else -> MaterialTheme.colorScheme.onSurface
                     }
                 )
             }
             if (state.budgetSet) {
                 val progress = (if (state.budgetPercent > 100) 100 else state.budgetPercent) / 100f
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp),
-                    color = if (state.budgetOver) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    }
-                )
+                if (isZzzTheme) {
+                    ZzzProgressBar(
+                        progress = progress,
+                        over = state.budgetOver,
+                        modifier = Modifier.fillMaxWidth(),
+                        height = 12.dp
+                    )
+                } else {
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp),
+                        color = if (state.budgetOver) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        }
+                    )
+                }
             }
             Text(
                 text = state.budgetHint,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (state.budgetOver) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
+                color = when {
+                    state.budgetOver && isZzzTheme -> ZzzAlertRed
+                    state.budgetOver -> MaterialTheme.colorScheme.error
+                    isZzzTheme -> ZzzInkMuted
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -370,6 +441,7 @@ private fun BalanceRow(balanceText: String, dailyAverageText: String) {
 
 @Composable
 private fun SmallMetricCard(modifier: Modifier = Modifier, label: String, value: String) {
+    val zzz = isZzzTheme
     LedgerPanel(modifier = modifier) {
         Column(
             modifier = Modifier
@@ -380,11 +452,16 @@ private fun SmallMetricCard(modifier: Modifier = Modifier, label: String, value:
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (zzz) ZzzInkMuted else MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleMedium
+                style = if (zzz) {
+                    ZzzItalicDisplayStyle.copy(fontSize = 20.sp, fontFeatureSettings = "tnum")
+                } else {
+                    MaterialTheme.typography.titleMedium
+                },
+                color = if (zzz) ZzzInkWhite else MaterialTheme.colorScheme.onSurface
             )
         }
     }
@@ -392,39 +469,72 @@ private fun SmallMetricCard(modifier: Modifier = Modifier, label: String, value:
 
 @Composable
 private fun CategoryStatRow(stat: CategoryStat, expense: Boolean) {
+    val zzz = isZzzTheme
+    val amountColor = when {
+        zzz && expense -> ZzzSignalOrange
+        zzz -> ZzzAcidGreen
+        expense -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.primary
+    }
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        modifier = if (zzz) {
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .clip(ZzzSlotShape)
+                .background(ZzzSurface)
+                .border(1.dp, ZzzBorderMuted, ZzzSlotShape)
+                .padding(14.dp)
+        } else {
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        },
+        verticalArrangement = Arrangement.spacedBy(if (zzz) 8.dp else 6.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (isZzzTheme) 10.dp else 0.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (zzz) 10.dp else 0.dp)
         ) {
-            if (isZzzTheme) ZzzCategoryBadge(stat.name, !expense)
+            if (zzz) ZzzCategoryBadge(stat.name, !expense)
             Text(
                 modifier = Modifier.weight(1f),
                 text = stat.name,
-                style = MaterialTheme.typography.bodyLarge
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontWeight = if (zzz) FontWeight.Bold else FontWeight.Normal
+                ),
+                color = if (zzz) ZzzInkWhite else MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = stat.amountText,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (expense) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                style = if (zzz) {
+                    ZzzItalicDisplayStyle.copy(fontSize = 17.sp, fontFeatureSettings = "tnum")
+                } else {
+                    MaterialTheme.typography.bodyLarge
+                },
+                color = amountColor
             )
         }
-        LinearProgressIndicator(
-            progress = { stat.percent / 100f },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(4.dp)
-        )
+        if (zzz) {
+            ZzzProgressBar(
+                progress = stat.percent / 100f,
+                over = expense,
+                modifier = Modifier.fillMaxWidth(),
+                height = 8.dp
+            )
+        } else {
+            LinearProgressIndicator(
+                progress = { stat.percent / 100f },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+            )
+        }
         Text(
             text = "占比 ${stat.percent}% · ${stat.count} 笔",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = if (zzz) ZzzInkMuted else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

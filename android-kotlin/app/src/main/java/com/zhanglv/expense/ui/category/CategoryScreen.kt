@@ -1,6 +1,9 @@
 package com.zhanglv.expense.ui.category
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -29,19 +33,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zhanglv.expense.data.LedgerRepository
 import com.zhanglv.expense.domain.CategoryRecord
 import com.zhanglv.expense.domain.TxType
+import com.zhanglv.expense.ui.home.ZzzBgDeep
+import com.zhanglv.expense.ui.home.ZzzBorderMetal
+import com.zhanglv.expense.ui.home.ZzzBorderMuted
 import com.zhanglv.expense.ui.home.ZzzCategoryBadge
+import com.zhanglv.expense.ui.home.ZzzInkMuted
+import com.zhanglv.expense.ui.home.ZzzInkWhite
+import com.zhanglv.expense.ui.home.ZzzRecessed
+import com.zhanglv.expense.ui.home.ZzzSlotShape
+import com.zhanglv.expense.ui.home.ZzzSurface
+import com.zhanglv.expense.ui.home.zzzDotMatrix
 import com.zhanglv.expense.ui.theme.LedgerButton
 import com.zhanglv.expense.ui.theme.LedgerChip
 import com.zhanglv.expense.ui.theme.LedgerDialog
 import com.zhanglv.expense.ui.theme.LedgerTextField
 import com.zhanglv.expense.ui.theme.LedgerTopBar
-import com.zhanglv.expense.ui.theme.ZzzPanelInk
+import com.zhanglv.expense.ui.theme.ZzzMonoTagStyle
 import com.zhanglv.expense.ui.theme.isZzzTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -77,9 +93,11 @@ fun CategoryScreen(
             }
         }
     ) { innerPadding ->
+        val zzz = isZzzTheme
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .then(if (zzz) Modifier.background(ZzzBgDeep).zzzDotMatrix() else Modifier)
                 .padding(innerPadding)
         ) {
             Row(
@@ -109,14 +127,16 @@ fun CategoryScreen(
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = if (isZzzTheme) 88.dp else 0.dp)
+                contentPadding = PaddingValues(bottom = if (zzz) 88.dp else 0.dp)
             ) {
                 items(state.categories, key = { it.id }) { category ->
                     CategoryRow(
                         category = category,
                         onDelete = { pendingDelete = category }
                     )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    if (!zzz) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
                 }
             }
         }
@@ -176,18 +196,63 @@ fun CategoryScreen(
 
 @Composable
 private fun CategoryRow(category: CategoryRecord, onDelete: () -> Unit) {
+    val zzz = isZzzTheme
+    if (zzz) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .clip(ZzzSlotShape)
+                .background(ZzzSurface)
+                .border(1.dp, ZzzBorderMuted, ZzzSlotShape)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            ZzzCategoryBadge(category.name, category.type == TxType.INCOME)
+            Text(
+                modifier = Modifier.weight(1f),
+                text = category.name,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+                color = ZzzInkWhite
+            )
+            if (category.builtin) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(ZzzRecessed)
+                        .border(1.dp, ZzzBorderMetal, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "内置",
+                        style = ZzzMonoTagStyle.copy(fontSize = 11.sp),
+                        color = ZzzInkMuted
+                    )
+                }
+            } else {
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "删除分类",
+                        tint = ZzzInkMuted
+                    )
+                }
+            }
+        }
+        return
+    }
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = if (isZzzTheme) ZzzPanelInk else MaterialTheme.colorScheme.surface
+        color = MaterialTheme.colorScheme.surface
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (isZzzTheme) 10.dp else 0.dp)
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            if (isZzzTheme) ZzzCategoryBadge(category.name, category.type == TxType.INCOME)
             Text(
                 modifier = Modifier.weight(1f),
                 text = category.name,

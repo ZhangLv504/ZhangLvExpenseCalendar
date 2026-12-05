@@ -27,9 +27,9 @@ enum class AppThemeStyle(
         Color(0xFFE9C888), Color(0xFF172137), Color(0xFF7E90AD)
     ),
     ZENLESS(
-        "zenless", "绝区零", "街头拼贴", true,
-        Color(0xFF171519), Color(0xFF26242B), Color(0xFFFCF7F1), Color(0xFFC6BEC8),
-        Color(0xFFD8FA00), Color.Black, Color(0xFF8B8298)
+        "zenless", "绝区零", "新艾利都 · 潮流机能", true,
+        Color(0xFF0C0C0F), Color(0xFF1A1A1F), Color(0xFFF6F7F9), Color(0xFF9496A1),
+        Color(0xFFD8FA00), Color(0xFF0A0A0C), Color(0xFF3E3E48), Color(0xFFFF6600)
     ),
     WUTHERING(
         "wuthering", "鸣潮", "冷雾与声纹", false,

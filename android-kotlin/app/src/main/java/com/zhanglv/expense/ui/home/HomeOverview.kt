@@ -1,6 +1,5 @@
 package com.zhanglv.expense.ui.home
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -15,9 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -42,7 +41,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextGeometricTransform
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -61,9 +59,9 @@ internal fun MonthOverview(
     onAddRecord: () -> Unit
 ) {
     val theme = LocalAppThemeStyle.current
-    val panelColor = if (theme == AppThemeStyle.ZENLESS) theme.text else theme.surface
-    val ink = if (theme == AppThemeStyle.ZENLESS) theme.background else theme.text
-    val inkMuted = if (theme == AppThemeStyle.ZENLESS) Color(0xFF484447) else theme.mutedText
+    val panelColor = theme.surface
+    val ink = theme.text
+    val inkMuted = theme.mutedText
     val centered = theme == AppThemeStyle.STAR_RAIL || theme == AppThemeStyle.GENSHIN
     val shape = MaterialTheme.shapes.large
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -120,8 +118,7 @@ internal fun MonthOverview(
             onClick = onAddRecord,
             modifier = Modifier.fillMaxWidth().heightIn(min = 53.dp),
             colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = theme.onAccent),
-            shape = if (theme == AppThemeStyle.STAR_RAIL) RoundedCornerShape(50) else MaterialTheme.shapes.medium,
-            border = if (theme == AppThemeStyle.ZENLESS) BorderStroke(2.dp, theme.onAccent) else null
+            shape = if (theme == AppThemeStyle.STAR_RAIL) RoundedCornerShape(50) else MaterialTheme.shapes.medium
         ) {
             Icon(Icons.Default.Add, contentDescription = null)
             Text(
@@ -199,8 +196,7 @@ internal fun homeTitleStyle(theme: AppThemeStyle, section: Boolean = false): Tex
             AppThemeStyle.STAR_RAIL, AppThemeStyle.GENSHIN -> FontFamily.Serif
             else -> FontFamily.SansSerif
         },
-        fontWeight = if (theme == AppThemeStyle.ZENLESS) FontWeight.Black else FontWeight.SemiBold,
-        textGeometricTransform = if (theme == AppThemeStyle.ZENLESS) TextGeometricTransform(scaleX = 0.92f) else null
+        fontWeight = FontWeight.SemiBold
     )
 }
 
@@ -211,7 +207,6 @@ private fun balanceStyle(theme: AppThemeStyle, length: Int): TextStyle {
         fontSize = when {
             length > 18 -> 25.sp
             length > 12 -> 32.sp
-            theme == AppThemeStyle.ZENLESS -> 46.sp
             else -> 41.sp
         },
         lineHeight = 1.12.em,
@@ -243,13 +238,6 @@ private fun OverviewArtwork(theme: AppThemeStyle, modifier: Modifier) {
                 modifier = Modifier.align(Alignment.TopEnd).fillMaxWidth().heightIn(max = 115.dp),
                 contentScale = ContentScale.Crop,
                 alpha = 0.35f
-            )
-            AppThemeStyle.ZENLESS -> Image(
-                painter = painterResource(R.drawable.theme_street_print),
-                contentDescription = null,
-                modifier = Modifier.align(Alignment.BottomEnd).fillMaxWidth(0.72f).heightIn(max = 102.dp),
-                contentScale = ContentScale.Crop,
-                alpha = 0.26f
             )
             else -> Canvas(Modifier.matchParentSize()) {
                 when (theme) {

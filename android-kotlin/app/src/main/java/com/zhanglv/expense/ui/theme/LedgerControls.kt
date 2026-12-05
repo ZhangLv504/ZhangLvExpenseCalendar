@@ -1,8 +1,7 @@
 package com.zhanglv.expense.ui.theme
 
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,19 +17,25 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -39,6 +44,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -55,8 +61,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
@@ -65,31 +69,50 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextGeometricTransform
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.zhanglv.expense.ui.home.ZzzAcidGreen
-import com.zhanglv.expense.ui.home.ZzzAddButtonShape
-import com.zhanglv.expense.ui.home.ZzzInfoPanelShape
-import com.zhanglv.expense.ui.home.ZzzStickerShape
-import com.zhanglv.expense.ui.home.ZzzTabStickerShape
-import com.zhanglv.expense.ui.home.zzzHardShadow
+import com.zhanglv.expense.ui.home.ZzzAlertRed
+import com.zhanglv.expense.ui.home.ZzzBgDeep
+import com.zhanglv.expense.ui.home.ZzzBorderHard
+import com.zhanglv.expense.ui.home.ZzzBorderMetal
+import com.zhanglv.expense.ui.home.ZzzBorderMuted
+import com.zhanglv.expense.ui.home.ZzzInkMuted
+import com.zhanglv.expense.ui.home.ZzzInkWhite
+import com.zhanglv.expense.ui.home.ZzzInputShape
+import com.zhanglv.expense.ui.home.ZzzPanelShape
+import com.zhanglv.expense.ui.home.ZzzPillShape
+import com.zhanglv.expense.ui.home.ZzzRecessed
+import com.zhanglv.expense.ui.home.ZzzSignalOrange
+import com.zhanglv.expense.ui.home.ZzzSurface
+import com.zhanglv.expense.ui.home.ZzzSurfaceHigh
+import com.zhanglv.expense.ui.home.zzzDiagonalStripes
+import com.zhanglv.expense.ui.home.zzzHardwareBorder
 
-// Replace with FontFamily(Font(R.font.zzz_display)) once the display font is bundled.
 private val ZzzDisplayFontFamily = FontFamily.SansSerif
 
 internal val ZzzDisplayStyle = TextStyle(
     fontFamily = ZzzDisplayFontFamily,
     fontWeight = FontWeight.Black,
-    lineHeight = 1.12.em,
-    textGeometricTransform = TextGeometricTransform(scaleX = 0.91f)
+    lineHeight = 1.12.em
 )
 
-internal val ZzzPanelInk = Color(0xFF100F11)
+internal val ZzzItalicDisplayStyle = ZzzDisplayStyle.copy(
+    textGeometricTransform = TextGeometricTransform(scaleX = 0.96f, skewX = -0.14f)
+)
+
+internal val ZzzMonoTagStyle = TextStyle(
+    fontFamily = FontFamily.Monospace,
+    fontWeight = FontWeight.Bold,
+    letterSpacing = 0.8.sp
+)
+
+internal val ZzzPanelInk = ZzzSurface
 
 internal val isZzzTheme: Boolean
     @Composable get() = LocalAppThemeStyle.current == AppThemeStyle.ZENLESS
@@ -115,34 +138,156 @@ internal fun LedgerTopBar(
     }
 
     Column(
-        Modifier.fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
+        Modifier
+            .fillMaxWidth()
+            .background(ZzzBgDeep)
             .statusBarsPadding()
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
-                Box(
-                    Modifier.size(36.dp).background(ZzzAcidGreen, ZzzTabStickerShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", tint = Color.Black)
-                }
+            ZzzCircleIconButton(onClick = onBack) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "返回",
+                    tint = ZzzInkWhite,
+                    modifier = Modifier.size(20.dp)
+                )
             }
-            Text(
-                title,
-                modifier = Modifier.weight(1f).padding(vertical = 5.dp)
-                    .graphicsLayer { rotationZ = -3f }
+            Row(
+                modifier = Modifier
+                    .weight(1f)
                     .semantics { heading() },
-                style = ZzzDisplayStyle.copy(fontSize = 27.sp),
-                color = Color.White
-            )
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "//",
+                    style = ZzzItalicDisplayStyle.copy(fontSize = 18.sp),
+                    color = ZzzAcidGreen
+                )
+                Text(
+                    text = title,
+                    style = ZzzItalicDisplayStyle.copy(fontSize = 23.sp),
+                    color = ZzzInkWhite
+                )
+            }
             actions()
         }
-        HorizontalDivider(color = ZzzAcidGreen, thickness = 2.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(ZzzBorderMuted)
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(
+                    Modifier
+                        .width(48.dp)
+                        .height(2.dp)
+                        .background(ZzzAcidGreen)
+                )
+                Box(
+                    Modifier
+                        .width(16.dp)
+                        .height(2.dp)
+                        .background(ZzzSignalOrange)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ZzzCircleIconButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    val borderColor = if (highlighted) ZzzAcidGreen else ZzzBorderMetal
+    Box(
+        modifier = modifier
+            .size(38.dp)
+            .clip(CircleShape)
+            .background(ZzzSurfaceHigh)
+            .border(1.5.dp, borderColor, CircleShape)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        content()
+    }
+}
+
+@Composable
+internal fun ZzzTopBarActionChip(
+    text: String,
+    onClick: () -> Unit,
+    accent: Boolean = false
+) {
+    val border = if (accent) ZzzAcidGreen.copy(alpha = 0.72f) else ZzzBorderMetal
+    val textColor = if (accent) ZzzAcidGreen else ZzzInkWhite
+    Box(
+        modifier = Modifier
+            .clip(ZzzPillShape)
+            .background(ZzzSurfaceHigh)
+            .border(1.dp, border, ZzzPillShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 34.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = ZzzItalicDisplayStyle.copy(fontSize = 13.sp),
+            color = textColor
+        )
+    }
+}
+
+@Composable
+internal fun ZzzMonthPill(
+    text: String,
+    canGoNext: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = IconButtonDefaults.iconButtonColors(
+        contentColor = ZzzAcidGreen,
+        disabledContentColor = ZzzInkMuted.copy(alpha = 0.35f)
+    )
+    Row(
+        modifier = modifier
+            .widthIn(min = 160.dp, max = 230.dp)
+            .clip(ZzzPillShape)
+            .background(ZzzRecessed)
+            .border(1.dp, ZzzBorderMetal, ZzzPillShape)
+            .padding(horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = onPrevious, colors = colors, modifier = Modifier.size(34.dp)) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "上个月")
+        }
+        Text(
+            text = text,
+            modifier = Modifier.weight(1f),
+            style = ZzzItalicDisplayStyle.copy(fontSize = 14.sp, fontFeatureSettings = "tnum"),
+            textAlign = TextAlign.Center,
+            color = ZzzInkWhite
+        )
+        IconButton(
+            onClick = onNext,
+            enabled = canGoNext,
+            colors = colors,
+            modifier = Modifier.size(34.dp)
+        ) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "下个月")
+        }
     }
 }
 
@@ -151,22 +296,29 @@ internal fun LedgerSectionLabel(
     text: String,
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.titleSmall,
-    color: Color = LocalContentColor.current
+    color: Color = LocalContentColor.current,
+    accentColor: Color = ZzzAcidGreen
 ) {
     if (!isZzzTheme) {
         Text(text, modifier = modifier, style = style, color = color)
         return
     }
 
-    Box(modifier) {
+    Row(
+        modifier = modifier.semantics { heading() },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            Modifier
+                .width(4.dp)
+                .height(16.dp)
+                .background(accentColor, RoundedCornerShape(2.dp))
+        )
         Text(
-            text,
-            modifier = Modifier.graphicsLayer { rotationZ = -2f }
-                .background(Color.White, ZzzStickerShape)
-                .padding(horizontal = 12.dp, vertical = 6.dp)
-                .semantics { heading() },
-            style = ZzzDisplayStyle.copy(fontSize = 17.sp),
-            color = Color.Black
+            text = text,
+            style = ZzzItalicDisplayStyle.copy(fontSize = 16.sp),
+            color = ZzzInkWhite
         )
     }
 }
@@ -183,18 +335,19 @@ internal fun LedgerPanel(
 
     Column(
         modifier = modifier
-            .clip(ZzzInfoPanelShape)
-            .background(ZzzPanelInk)
-            .border(1.dp, Color.White.copy(alpha = 0.28f), ZzzInfoPanelShape)
-            .drawBehind {
-                val step = 5.dp.toPx()
-                for (column in 0..11) {
-                    for (row in 0..(11 - column)) {
-                        val center = Offset(size.width - (column + 1.5f) * step, (row + 1.5f) * step)
-                        drawCircle(Color.White.copy(alpha = 0.09f), 0.7.dp.toPx(), center)
-                    }
-                }
-            }
+            .clip(ZzzPanelShape)
+            .background(ZzzSurface)
+            .zzzDiagonalStripes(
+                stripeColor = Color.White.copy(alpha = 0.045f),
+                spacing = 10.dp,
+                strokeWidth = 3.dp,
+                maxHeight = 12.dp
+            )
+            .zzzHardwareBorder(
+                shape = ZzzPanelShape,
+                outerColor = ZzzBorderHard,
+                innerColor = ZzzBorderMetal
+            )
             .padding(top = 3.dp, bottom = 3.dp),
         content = content
     )
@@ -203,8 +356,8 @@ internal fun LedgerPanel(
 @Composable
 internal fun LedgerActionBar(content: @Composable () -> Unit) {
     if (isZzzTheme) {
-        Column(Modifier.fillMaxWidth().background(ZzzPanelInk)) {
-            HorizontalDivider(color = Color.White.copy(alpha = 0.45f))
+        Column(Modifier.fillMaxWidth().background(ZzzSurface)) {
+            HorizontalDivider(color = ZzzBorderMetal, thickness = 1.dp)
             content()
         }
     } else {
@@ -231,6 +384,7 @@ internal fun LedgerOutlineButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    borderColor: Color = ZzzBorderMetal,
     content: @Composable RowScope.() -> Unit
 ) {
     if (!isZzzTheme) {
@@ -238,19 +392,20 @@ internal fun LedgerOutlineButton(
         return
     }
 
-    val ink = if (enabled) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+    val ink = if (enabled) ZzzInkWhite else ZzzInkMuted
     Row(
         modifier = modifier
-            .background(ZzzPanelInk, ZzzStickerShape)
-            .border(1.dp, ink, ZzzStickerShape)
+            .clip(ZzzPillShape)
+            .background(ZzzSurfaceHigh)
+            .border(1.5.dp, if (enabled) borderColor else ZzzBorderMuted, ZzzPillShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .heightIn(min = 48.dp)
-            .padding(horizontal = 16.dp, vertical = 9.dp),
+            .padding(horizontal = 18.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
         CompositionLocalProvider(LocalContentColor provides ink) {
-            ProvideTextStyle(ZzzDisplayStyle.copy(fontSize = 15.sp)) { content() }
+            ProvideTextStyle(ZzzItalicDisplayStyle.copy(fontSize = 15.sp)) { content() }
         }
     }
 }
@@ -266,44 +421,60 @@ internal fun ZzzPressButton(
 ) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
-    val travel by animateDpAsState(
-        targetValue = if (enabled && pressed) 3.dp else 0.dp,
-        animationSpec = if (enabled && pressed) snap() else spring(
+    val scale by animateFloatAsState(
+        targetValue = if (enabled && pressed) 0.96f else 1f,
+        animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
+            stiffness = Spring.StiffnessMediumLow
         ),
-        label = "zzz press travel"
+        label = "zzz press scale"
     )
-    val fill = if (enabled) ZzzAcidGreen else MaterialTheme.colorScheme.surfaceVariant
-    val ink = if (enabled) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant
+    val fill = if (enabled) ZzzAcidGreen else ZzzSurfaceHigh
+    val ink = if (enabled) ZzzBorderHard else ZzzInkMuted
+    val outerBorder = if (enabled) ZzzBorderMetal else ZzzBorderMuted
 
+    // 双层重型胶囊按钮：外层深黑硬件壳 + 内嵌高饱和高亮胶囊
     Box(
-        modifier.padding(end = 4.dp, bottom = 4.dp)
-            .zzzHardShadow(ZzzAddButtonShape)
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(ZzzPillShape)
+            .background(ZzzBorderHard, ZzzPillShape)
+            .border(1.5.dp, outerBorder, ZzzPillShape)
             .clickable(
                 interactionSource = interactions,
                 indication = null,
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick
-            ),
+            )
+            .padding(3.dp),
         propagateMinConstraints = true
     ) {
         Row(
             modifier = Modifier
-                .offset {
-                    val shift = travel.roundToPx()
-                    IntOffset(shift, shift)
-                }
-                .background(fill, ZzzAddButtonShape)
-                .border(2.dp, Color.Black, ZzzAddButtonShape)
-                .heightIn(min = minHeight)
+                .clip(ZzzPillShape)
+                .background(fill)
+                .then(
+                    if (enabled) {
+                        Modifier.zzzDiagonalStripes(
+                            stripeColor = Color.Black.copy(alpha = 0.07f),
+                            spacing = 12.dp,
+                            strokeWidth = 3.dp
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+                .heightIn(min = (minHeight - 6.dp).coerceAtLeast(40.dp))
                 .padding(contentPadding),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically
         ) {
             CompositionLocalProvider(LocalContentColor provides ink) {
-                ProvideTextStyle(ZzzDisplayStyle.copy(fontSize = 17.sp)) { content() }
+                ProvideTextStyle(ZzzItalicDisplayStyle.copy(fontSize = 17.sp)) { content() }
             }
         }
     }
@@ -315,23 +486,72 @@ internal fun LedgerChip(selected: Boolean, onClick: () -> Unit, label: @Composab
         FilterChip(selected = selected, onClick = onClick, label = label)
         return
     }
-    val ink = if (selected) Color.Black else Color.White
-    Box(
+    val ink = if (selected) ZzzBorderHard else ZzzInkWhite
+    Row(
         modifier = Modifier
-            .background(if (selected) ZzzAcidGreen else ZzzPanelInk, ZzzStickerShape)
-            .border(1.dp, if (selected) Color.Black else Color.White.copy(alpha = 0.55f), ZzzStickerShape)
+            .clip(ZzzPillShape)
+            .background(if (selected) ZzzAcidGreen else ZzzRecessed)
+            .border(
+                width = if (selected) 1.5.dp else 1.dp,
+                color = if (selected) ZzzBorderHard else ZzzBorderMetal,
+                shape = ZzzPillShape
+            )
             .selectable(selected = selected, role = Role.Button, onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
+            .heightIn(min = 42.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        if (selected) {
+            Box(
+                Modifier
+                    .size(5.dp)
+                    .background(ZzzBorderHard, CircleShape)
+            )
+        }
         CompositionLocalProvider(LocalContentColor provides ink) {
-            ProvideTextStyle(ZzzDisplayStyle.copy(fontSize = 14.sp), label)
+            ProvideTextStyle(
+                if (selected) ZzzItalicDisplayStyle.copy(fontSize = 14.sp)
+                else ZzzDisplayStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                label
+            )
         }
     }
 }
 
-private val ZzzInputShape = CutCornerShape(topEnd = 12.dp, bottomStart = 8.dp)
+@Composable
+internal fun ZzzProgressBar(
+    progress: Float,
+    over: Boolean,
+    modifier: Modifier = Modifier,
+    height: Dp = 10.dp
+) {
+    val clamped = progress.coerceIn(0f, 1f)
+    val fill = if (over) ZzzAlertRed else ZzzAcidGreen
+    Box(
+        modifier = modifier
+            .height(height)
+            .clip(ZzzPillShape)
+            .background(ZzzRecessed)
+            .border(1.dp, ZzzBorderMetal, ZzzPillShape)
+            .padding(1.5.dp)
+    ) {
+        if (clamped > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(clamped)
+                    .fillMaxHeight()
+                    .clip(ZzzPillShape)
+                    .background(fill)
+                    .zzzDiagonalStripes(
+                        stripeColor = Color.Black.copy(alpha = 0.18f),
+                        spacing = 8.dp,
+                        strokeWidth = 2.5.dp
+                    )
+            )
+        }
+    }
+}
 
 @Composable
 internal fun LedgerTextField(
@@ -341,7 +561,8 @@ internal fun LedgerTextField(
     modifier: Modifier = Modifier,
     singleLine: Boolean = false,
     minLines: Int = 1,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    trailingIcon: (@Composable () -> Unit)? = null
 ) {
     val zzz = isZzzTheme
     OutlinedTextField(
@@ -352,12 +573,19 @@ internal fun LedgerTextField(
         singleLine = singleLine,
         minLines = minLines,
         keyboardOptions = keyboardOptions,
+        trailingIcon = trailingIcon,
         shape = if (zzz) ZzzInputShape else OutlinedTextFieldDefaults.shape,
         colors = if (zzz) {
             OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = ZzzPanelInk,
-                unfocusedContainerColor = ZzzPanelInk,
-                focusedBorderColor = ZzzAcidGreen
+                focusedContainerColor = ZzzRecessed,
+                unfocusedContainerColor = ZzzRecessed,
+                focusedBorderColor = ZzzAcidGreen,
+                unfocusedBorderColor = ZzzBorderMetal,
+                cursorColor = ZzzAcidGreen,
+                focusedLabelColor = ZzzAcidGreen,
+                unfocusedLabelColor = ZzzInkMuted,
+                focusedTextColor = ZzzInkWhite,
+                unfocusedTextColor = ZzzInkWhite
             )
         } else {
             OutlinedTextFieldDefaults.colors()
@@ -386,18 +614,55 @@ internal fun LedgerDialog(
     }
 
     Dialog(onDismissRequest = onDismissRequest) {
-        LedgerPanel(Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(ZzzPanelShape)
+                .background(ZzzSurface)
+                .zzzHardwareBorder(
+                    shape = ZzzPanelShape,
+                    outerColor = ZzzBorderHard,
+                    innerColor = ZzzBorderMetal
+                )
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ZzzSurfaceHigh)
+                    .zzzDiagonalStripes(
+                        stripeColor = Color.White.copy(alpha = 0.05f),
+                        spacing = 10.dp,
+                        strokeWidth = 3.dp
+                    )
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                LedgerSectionLabel(title)
-                CompositionLocalProvider(LocalContentColor provides Color.White) {
+                Box(
+                    Modifier
+                        .size(8.dp)
+                        .background(ZzzSignalOrange, CircleShape)
+                )
+                Text(
+                    text = title,
+                    style = ZzzItalicDisplayStyle.copy(fontSize = 18.sp),
+                    color = ZzzInkWhite
+                )
+            }
+            HorizontalDivider(color = ZzzBorderMetal, thickness = 1.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                CompositionLocalProvider(LocalContentColor provides ZzzInkWhite) {
                     ProvideTextStyle(MaterialTheme.typography.bodyMedium, text)
                 }
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     dismissButton()

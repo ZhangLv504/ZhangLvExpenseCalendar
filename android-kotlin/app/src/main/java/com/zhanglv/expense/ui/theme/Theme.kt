@@ -25,7 +25,11 @@ fun ZhangLvTheme(
         val base = if (style.dark) darkColorScheme() else lightColorScheme()
         val variant = lerp(style.surface, style.text, 0.08f)
         val selected = lerp(style.surface, style.selection, 0.17f)
-        val error = if (style.dark) Color(0xFFFFB4A7) else Color(0xFF8F302B)
+        val error = when {
+            style == AppThemeStyle.ZENLESS -> Color(0xFFFF453A)
+            style.dark -> Color(0xFFFFB4A7)
+            else -> Color(0xFF8F302B)
+        }
         base.copy(
             primary = style.accent,
             onPrimary = style.onAccent,
@@ -69,9 +73,9 @@ fun ZhangLvTheme(
                 large = CutCornerShape(topEnd = 12.dp)
             )
             AppThemeStyle.ZENLESS -> Shapes(
-                small = CutCornerShape(topEnd = 7.dp, bottomStart = 7.dp),
-                medium = CutCornerShape(topEnd = 11.dp, bottomStart = 11.dp),
-                large = CutCornerShape(topEnd = 16.dp, bottomStart = 16.dp)
+                small = RoundedCornerShape(12.dp),
+                medium = RoundedCornerShape(16.dp),
+                large = RoundedCornerShape(22.dp)
             )
             AppThemeStyle.STAR_RAIL -> Shapes(
                 small = RoundedCornerShape(10.dp),

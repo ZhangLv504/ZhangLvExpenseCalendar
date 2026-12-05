@@ -1,9 +1,11 @@
 package com.zhanglv.expense.ui.calendar
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,13 +45,23 @@ import com.zhanglv.expense.data.LedgerRepository
 import com.zhanglv.expense.domain.TransactionRecord
 import com.zhanglv.expense.domain.TxType
 import com.zhanglv.expense.ui.home.ZzzAcidGreen
+import com.zhanglv.expense.ui.home.ZzzBgDeep
+import com.zhanglv.expense.ui.home.ZzzBorderHard
+import com.zhanglv.expense.ui.home.ZzzBorderMetal
+import com.zhanglv.expense.ui.home.ZzzBorderMuted
 import com.zhanglv.expense.ui.home.ZzzCategoryBadge
-import com.zhanglv.expense.ui.home.ZzzMonthSticker
-import com.zhanglv.expense.ui.home.ZzzTabStickerShape
+import com.zhanglv.expense.ui.home.ZzzInkMuted
+import com.zhanglv.expense.ui.home.ZzzInkWhite
+import com.zhanglv.expense.ui.home.ZzzRecessed
+import com.zhanglv.expense.ui.home.ZzzSignalOrange
+import com.zhanglv.expense.ui.home.ZzzSlotShape
+import com.zhanglv.expense.ui.home.ZzzSurface
+import com.zhanglv.expense.ui.home.zzzDotMatrix
 import com.zhanglv.expense.ui.theme.LedgerSectionLabel
 import com.zhanglv.expense.ui.theme.LedgerTopBar
 import com.zhanglv.expense.ui.theme.ZzzDisplayStyle
-import com.zhanglv.expense.ui.theme.ZzzPanelInk
+import com.zhanglv.expense.ui.theme.ZzzItalicDisplayStyle
+import com.zhanglv.expense.ui.theme.ZzzMonthPill
 import com.zhanglv.expense.ui.theme.isZzzTheme
 import java.util.Locale
 
@@ -75,19 +88,21 @@ fun CalendarScreen(
             )
         }
     ) { innerPadding ->
+        val zzz = isZzzTheme
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .then(if (zzz) Modifier.background(ZzzBgDeep).zzzDotMatrix() else Modifier)
                 .padding(innerPadding)
         ) {
-            if (isZzzTheme) {
-                ZzzMonthSticker(
+            if (zzz) {
+                ZzzMonthPill(
                     text = "${state.year}年${state.month}月",
                     canGoNext = canGoNext,
                     onPrevious = viewModel::previousMonth,
                     onNext = viewModel::nextMonth,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
-                        .padding(vertical = 8.dp)
+                        .padding(vertical = 10.dp)
                 )
             } else {
                 Row(
@@ -162,10 +177,15 @@ fun CalendarScreen(
                         )
                     }
                 } else {
-                    LazyColumn(modifier = Modifier.weight(1f)) {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        contentPadding = if (zzz) PaddingValues(vertical = 4.dp) else PaddingValues(0.dp)
+                    ) {
                         items(state.selectedRecords, key = { it.id }) { record ->
                             DayRecordRow(record)
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            if (!zzz) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            }
                         }
                     }
                 }
@@ -176,18 +196,37 @@ fun CalendarScreen(
 
 @Composable
 private fun WeekdayHeader() {
+    val zzz = isZzzTheme
     val labels = listOf("一", "二", "三", "四", "五", "六", "日")
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp)
+        modifier = if (zzz) {
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .clip(ZzzSlotShape)
+                .background(ZzzSurface)
+                .border(1.dp, ZzzBorderMuted, ZzzSlotShape)
+                .padding(vertical = 8.dp)
+        } else {
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+        }
     ) {
-        labels.forEach { label ->
+        labels.forEachIndexed { index, label ->
             Text(
                 modifier = Modifier.weight(1f),
                 text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = if (zzz) {
+                    ZzzDisplayStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                } else {
+                    MaterialTheme.typography.labelSmall
+                },
+                color = when {
+                    zzz && index >= 5 -> ZzzSignalOrange
+                    zzz -> ZzzInkMuted
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
                 textAlign = TextAlign.Center
             )
         }
@@ -233,18 +272,32 @@ private fun DayCell(
 ) {
     val zzz = isZzzTheme
     val colors = MaterialTheme.colorScheme
-    val selectionColor = if (zzz) ZzzAcidGreen else colors.primaryContainer
-    val selectedInk = if (zzz && selected) Color.Black else null
+    val hasActivity = day.expenseCents > 0 || day.incomeCents > 0
+    val cellShape = if (zzz) RoundedCornerShape(10.dp) else RoundedCornerShape(8.dp)
+    val selectedInk = if (zzz && selected) ZzzBorderHard else null
+    val cellBg = when {
+        selected && zzz -> ZzzAcidGreen
+        selected -> colors.primaryContainer
+        zzz && hasActivity -> ZzzSurface
+        zzz -> ZzzRecessed
+        else -> Color.Transparent
+    }
     Box(
         modifier = modifier
             .height(68.dp)
             .padding(2.dp)
-            .clip(if (zzz) ZzzTabStickerShape else RoundedCornerShape(8.dp))
-            .background(
-                when {
-                    selected -> selectionColor
-                    zzz -> ZzzPanelInk
-                    else -> Color.Transparent
+            .clip(cellShape)
+            .background(cellBg)
+            .then(
+                if (zzz) {
+                    val borderColor = when {
+                        selected -> ZzzInkWhite
+                        hasActivity -> ZzzBorderMetal
+                        else -> ZzzBorderMuted.copy(alpha = 0.6f)
+                    }
+                    Modifier.border(if (selected) 1.5.dp else 1.dp, borderColor, cellShape)
+                } else {
+                    Modifier
                 }
             )
             .selectable(selected = selected, role = Role.Button, onClick = onClick),
@@ -253,13 +306,26 @@ private fun DayCell(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = day.day.toString(),
-                style = if (zzz) ZzzDisplayStyle.copy(fontSize = 14.sp) else MaterialTheme.typography.labelMedium,
-                color = selectedInk ?: LocalContentColor.current
+                style = if (zzz) {
+                    ZzzDisplayStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                } else {
+                    MaterialTheme.typography.labelMedium
+                },
+                color = when {
+                    selectedInk != null -> selectedInk
+                    zzz && hasActivity -> ZzzInkWhite
+                    zzz -> ZzzInkMuted
+                    else -> LocalContentColor.current
+                }
             )
             if (day.expenseCents > 0) {
                 Text(
                     text = "-${day.expenseText}",
-                    color = selectedInk ?: colors.error,
+                    color = when {
+                        selectedInk != null -> selectedInk
+                        zzz -> ZzzSignalOrange
+                        else -> colors.error
+                    },
                     fontSize = 10.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Clip
@@ -268,7 +334,11 @@ private fun DayCell(
             if (day.incomeCents > 0) {
                 Text(
                     text = "+${day.incomeText}",
-                    color = selectedInk ?: colors.primary,
+                    color = when {
+                        selectedInk != null -> selectedInk
+                        zzz -> ZzzAcidGreen
+                        else -> colors.primary
+                    },
                     fontSize = 10.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Clip
@@ -280,24 +350,39 @@ private fun DayCell(
 
 @Composable
 private fun DayRecordRow(record: TransactionRecord) {
+    val zzz = isZzzTheme
+    val expense = record.type == TxType.EXPENSE
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = if (zzz) {
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .clip(ZzzSlotShape)
+                .background(ZzzSurface)
+                .border(1.dp, ZzzBorderMuted, ZzzSlotShape)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+        } else {
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (isZzzTheme) 10.dp else 0.dp)
+        horizontalArrangement = Arrangement.spacedBy(if (zzz) 10.dp else 0.dp)
     ) {
-        if (isZzzTheme) ZzzCategoryBadge(record.categoryName, record.type == TxType.INCOME)
+        if (zzz) ZzzCategoryBadge(record.categoryName, !expense)
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = record.categoryName,
-                style = MaterialTheme.typography.bodyLarge
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontWeight = if (zzz) FontWeight.Bold else FontWeight.Normal
+                ),
+                color = if (zzz) ZzzInkWhite else MaterialTheme.colorScheme.onSurface
             )
             if (record.note.isNotBlank()) {
                 Text(
                     text = record.note,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (zzz) ZzzInkMuted else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -305,11 +390,16 @@ private fun DayRecordRow(record: TransactionRecord) {
         }
         Text(
             text = record.signedAmountText,
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (record.type == TxType.EXPENSE) {
-                MaterialTheme.colorScheme.error
+            style = if (zzz) {
+                ZzzItalicDisplayStyle.copy(fontSize = 16.sp, fontFeatureSettings = "tnum")
             } else {
-                MaterialTheme.colorScheme.primary
+                MaterialTheme.typography.bodyLarge
+            },
+            color = when {
+                zzz && expense -> ZzzSignalOrange
+                zzz -> ZzzAcidGreen
+                expense -> MaterialTheme.colorScheme.error
+                else -> MaterialTheme.colorScheme.primary
             }
         )
     }

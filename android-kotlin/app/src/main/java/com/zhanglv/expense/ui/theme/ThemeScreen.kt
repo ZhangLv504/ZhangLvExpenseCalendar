@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
@@ -30,8 +32,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zhanglv.expense.ui.home.ZzzAcidGreen
-import com.zhanglv.expense.ui.home.ZzzInfoPanelShape
-import com.zhanglv.expense.ui.home.ZzzStickerShape
+import com.zhanglv.expense.ui.home.ZzzBgDeep
+import com.zhanglv.expense.ui.home.ZzzBorderMetal
+import com.zhanglv.expense.ui.home.ZzzInkMuted
+import com.zhanglv.expense.ui.home.ZzzInkWhite
+import com.zhanglv.expense.ui.home.ZzzPanelShape
+import com.zhanglv.expense.ui.home.ZzzSurface
+import com.zhanglv.expense.ui.home.ZzzTagShape
+import com.zhanglv.expense.ui.home.zzzDotMatrix
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,9 +57,11 @@ fun ThemeScreen(
             )
         }
     ) { padding ->
+        val zzz = isZzzTheme
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .then(if (zzz) Modifier.background(ZzzBgDeep).zzzDotMatrix() else Modifier)
                 .padding(padding)
                 .selectableGroup(),
             contentPadding = PaddingValues(16.dp),
@@ -76,17 +86,18 @@ private fun ThemeOption(
 ) {
     val colors = MaterialTheme.colorScheme
     val zzz = isZzzTheme
-    val shape = if (zzz) ZzzInfoPanelShape else MaterialTheme.shapes.medium
+    val shape = if (zzz) ZzzPanelShape else MaterialTheme.shapes.medium
     val outline = when {
         selected && zzz -> ZzzAcidGreen
         selected -> colors.secondary
+        zzz -> ZzzBorderMetal
         else -> colors.outlineVariant
     }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (zzz) ZzzPanelInk else colors.surface)
+            .background(if (zzz) ZzzSurface else colors.surface)
             .border(
                 width = if (selected) 2.dp else 1.dp,
                 color = outline,
@@ -98,26 +109,40 @@ private fun ThemeOption(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        val sampleShape = if (zzz) ZzzStickerShape else RoundedCornerShape(6.dp)
+        val sampleShape = if (zzz) ZzzTagShape else RoundedCornerShape(6.dp)
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(44.dp)
+                .clip(sampleShape)
                 .background(style.background, sampleShape)
                 .border(1.dp, colors.outline, sampleShape),
             contentAlignment = Alignment.Center
         ) {
-            val accentShape = if (zzz) ZzzStickerShape else RoundedCornerShape(3.dp)
-            Box(Modifier.size(18.dp).background(style.accent, accentShape))
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Box(
+                    Modifier
+                        .width(12.dp)
+                        .height(20.dp)
+                        .background(style.accent, RoundedCornerShape(2.dp))
+                )
+                Box(
+                    Modifier
+                        .width(12.dp)
+                        .height(20.dp)
+                        .background(style.selection, RoundedCornerShape(2.dp))
+                )
+            }
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 style.displayName,
-                style = if (zzz) ZzzDisplayStyle.copy(fontSize = 18.sp) else MaterialTheme.typography.titleMedium
+                style = if (zzz) ZzzItalicDisplayStyle.copy(fontSize = 18.sp) else MaterialTheme.typography.titleMedium,
+                color = if (zzz) ZzzInkWhite else colors.onSurface
             )
             Text(
                 style.description,
                 style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant
+                color = if (zzz) ZzzInkMuted else colors.onSurfaceVariant
             )
         }
         RadioButton(selected = selected, onClick = null)

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -25,9 +26,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -35,9 +38,19 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zhanglv.expense.data.LedgerRepository
 import com.zhanglv.expense.domain.CategoryStat
 import com.zhanglv.expense.domain.MonthPoint
+import com.zhanglv.expense.ui.home.ZzzAcidGreen
+import com.zhanglv.expense.ui.home.ZzzBgDeep
+import com.zhanglv.expense.ui.home.ZzzBorderMuted
+import com.zhanglv.expense.ui.home.ZzzChartPalette
+import com.zhanglv.expense.ui.home.ZzzInkMuted
+import com.zhanglv.expense.ui.home.ZzzInkWhite
+import com.zhanglv.expense.ui.home.ZzzSignalOrange
+import com.zhanglv.expense.ui.home.ZzzSurface
+import com.zhanglv.expense.ui.home.zzzDotMatrix
 import com.zhanglv.expense.ui.theme.LedgerPanel
 import com.zhanglv.expense.ui.theme.LedgerSectionLabel
 import com.zhanglv.expense.ui.theme.LedgerTopBar
+import com.zhanglv.expense.ui.theme.isZzzTheme
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -65,6 +78,7 @@ fun ChartsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .then(if (isZzzTheme) Modifier.background(ZzzBgDeep).zzzDotMatrix() else Modifier)
                 .padding(innerPadding),
             contentPadding = PaddingValues(bottom = 24.dp)
         ) {
@@ -107,26 +121,28 @@ private fun EmptyHint(text: String) {
 
 @Composable
 private fun LegendDot(color: Color, label: String) {
+    val zzz = isZzzTheme
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
                 .size(10.dp)
-                .background(color, CircleShape)
+                .background(color, if (zzz) RoundedCornerShape(3.dp) else CircleShape)
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = if (zzz) ZzzInkMuted else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
 
 @Composable
 private fun TrendCard(points: List<MonthPoint>) {
-    val incomeColor = MaterialTheme.colorScheme.primary
-    val expenseColor = MaterialTheme.colorScheme.error
-    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val zzz = isZzzTheme
+    val incomeColor = if (zzz) ZzzAcidGreen else MaterialTheme.colorScheme.primary
+    val expenseColor = if (zzz) ZzzSignalOrange else MaterialTheme.colorScheme.error
+    val labelColor = if (zzz) ZzzInkMuted else MaterialTheme.colorScheme.onSurfaceVariant
 
     ChartCard(title = "近 ${points.size} 个月收支") {
         if (points.isEmpty() || points.all { it.incomeCents == 0L && it.expenseCents == 0L }) {
@@ -137,6 +153,13 @@ private fun TrendCard(points: List<MonthPoint>) {
                     .fillMaxWidth()
                     .height(160.dp)
             ) {
+                if (zzz) {
+                    val gridColor = ZzzBorderMuted.copy(alpha = 0.7f)
+                    listOf(0.25f, 0.5f, 0.75f).forEach { fraction ->
+                        val y = size.height * fraction
+                        drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                    }
+                }
                 val maxValue = maxOf(
                     points.maxOf { it.incomeCents },
                     points.maxOf { it.expenseCents }
@@ -144,23 +167,42 @@ private fun TrendCard(points: List<MonthPoint>) {
                 val groupWidth = size.width / points.size
                 val barWidth = groupWidth * 0.26f
                 val gap = 2.dp.toPx()
+                val corner = CornerRadius(4.dp.toPx())
                 points.forEachIndexed { index, point ->
                     val centerX = groupWidth * index + groupWidth / 2f
                     val incomeHeight = point.incomeCents / maxValue * size.height
                     val expenseHeight = point.expenseCents / maxValue * size.height
                     if (incomeHeight > 0f) {
-                        drawRect(
-                            color = incomeColor,
-                            topLeft = Offset(centerX - barWidth - gap, size.height - incomeHeight),
-                            size = Size(barWidth, incomeHeight)
-                        )
+                        if (zzz) {
+                            drawRoundRect(
+                                color = incomeColor,
+                                topLeft = Offset(centerX - barWidth - gap, size.height - incomeHeight),
+                                size = Size(barWidth, incomeHeight),
+                                cornerRadius = corner
+                            )
+                        } else {
+                            drawRect(
+                                color = incomeColor,
+                                topLeft = Offset(centerX - barWidth - gap, size.height - incomeHeight),
+                                size = Size(barWidth, incomeHeight)
+                            )
+                        }
                     }
                     if (expenseHeight > 0f) {
-                        drawRect(
-                            color = expenseColor,
-                            topLeft = Offset(centerX + gap, size.height - expenseHeight),
-                            size = Size(barWidth, expenseHeight)
-                        )
+                        if (zzz) {
+                            drawRoundRect(
+                                color = expenseColor,
+                                topLeft = Offset(centerX + gap, size.height - expenseHeight),
+                                size = Size(barWidth, expenseHeight),
+                                cornerRadius = corner
+                            )
+                        } else {
+                            drawRect(
+                                color = expenseColor,
+                                topLeft = Offset(centerX + gap, size.height - expenseHeight),
+                                size = Size(barWidth, expenseHeight)
+                            )
+                        }
                     }
                 }
             }
@@ -185,8 +227,9 @@ private fun TrendCard(points: List<MonthPoint>) {
 
 @Composable
 private fun DailyExpenseCard(values: List<Long>) {
-    val expenseColor = MaterialTheme.colorScheme.error
-    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val zzz = isZzzTheme
+    val expenseColor = if (zzz) ZzzSignalOrange else MaterialTheme.colorScheme.error
+    val labelColor = if (zzz) ZzzInkMuted else MaterialTheme.colorScheme.onSurfaceVariant
     val total = values.sum()
 
     ChartCard(title = "当月每日消费") {
@@ -198,17 +241,34 @@ private fun DailyExpenseCard(values: List<Long>) {
                     .fillMaxWidth()
                     .height(140.dp)
             ) {
+                if (zzz) {
+                    val gridColor = ZzzBorderMuted.copy(alpha = 0.7f)
+                    listOf(0.25f, 0.5f, 0.75f).forEach { fraction ->
+                        val y = size.height * fraction
+                        drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                    }
+                }
                 val maxValue = values.maxOf { it }.coerceAtLeast(1L).toFloat()
                 val slot = size.width / values.size
                 val barWidth = slot * 0.6f
+                val corner = CornerRadius(3.dp.toPx())
                 values.forEachIndexed { index, cents ->
                     val barHeight = cents / maxValue * size.height
                     if (barHeight > 0f) {
-                        drawRect(
-                            color = expenseColor,
-                            topLeft = Offset(slot * index + (slot - barWidth) / 2f, size.height - barHeight),
-                            size = Size(barWidth, barHeight)
-                        )
+                        if (zzz) {
+                            drawRoundRect(
+                                color = expenseColor,
+                                topLeft = Offset(slot * index + (slot - barWidth) / 2f, size.height - barHeight),
+                                size = Size(barWidth, barHeight),
+                                cornerRadius = corner
+                            )
+                        } else {
+                            drawRect(
+                                color = expenseColor,
+                                topLeft = Offset(slot * index + (slot - barWidth) / 2f, size.height - barHeight),
+                                size = Size(barWidth, barHeight)
+                            )
+                        }
                     }
                 }
             }
@@ -235,17 +295,22 @@ private fun DailyExpenseCard(values: List<Long>) {
 
 @Composable
 private fun CategoryPieCard(categories: List<CategoryStat>) {
-    val surface = MaterialTheme.colorScheme.surface
-    val palette = listOf(
-        MaterialTheme.colorScheme.primary,
-        MaterialTheme.colorScheme.tertiary,
-        MaterialTheme.colorScheme.secondary,
-        MaterialTheme.colorScheme.error,
-        Color(0xFF7E57C2),
-        Color(0xFF26A69A),
-        Color(0xFFFFA726),
-        Color(0xFF8D6E63)
-    )
+    val zzz = isZzzTheme
+    val holeColor = if (zzz) ZzzSurface else MaterialTheme.colorScheme.surface
+    val palette = if (zzz) {
+        ZzzChartPalette
+    } else {
+        listOf(
+            MaterialTheme.colorScheme.primary,
+            MaterialTheme.colorScheme.tertiary,
+            MaterialTheme.colorScheme.secondary,
+            MaterialTheme.colorScheme.error,
+            Color(0xFF7E57C2),
+            Color(0xFF26A69A),
+            Color(0xFFFFA726),
+            Color(0xFF8D6E63)
+        )
+    }
     val total = categories.sumOf { it.totalCents }
 
     ChartCard(title = "本月支出分类占比") {
@@ -268,9 +333,20 @@ private fun CategoryPieCard(categories: List<CategoryStat>) {
                             topLeft = Offset.Zero,
                             size = Size(size.width, size.height)
                         )
+                        if (zzz && categories.size > 1) {
+                            drawArc(
+                                color = ZzzSurface,
+                                startAngle = startAngle,
+                                sweepAngle = sweep,
+                                useCenter = true,
+                                topLeft = Offset.Zero,
+                                size = Size(size.width, size.height),
+                                style = Stroke(width = 1.5.dp.toPx())
+                            )
+                        }
                         startAngle += sweep
                     }
-                    drawCircle(color = surface, radius = size.minDimension / 4f)
+                    drawCircle(color = holeColor, radius = size.minDimension / 4f)
                 }
             }
             categories.forEachIndexed { index, stat ->
@@ -281,13 +357,17 @@ private fun CategoryPieCard(categories: List<CategoryStat>) {
                     Box(
                         modifier = Modifier
                             .size(10.dp)
-                            .background(palette[index % palette.size], CircleShape)
+                            .background(
+                                palette[index % palette.size],
+                                if (zzz) RoundedCornerShape(3.dp) else CircleShape
+                            )
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         modifier = Modifier.weight(1f),
                         text = stat.name,
-                        style = MaterialTheme.typography.bodySmall
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (zzz) ZzzInkWhite else MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = String.format(
@@ -297,7 +377,7 @@ private fun CategoryPieCard(categories: List<CategoryStat>) {
                             stat.percent
                         ),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (zzz) ZzzInkMuted else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

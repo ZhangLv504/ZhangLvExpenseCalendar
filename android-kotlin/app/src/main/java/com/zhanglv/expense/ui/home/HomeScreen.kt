@@ -2,7 +2,6 @@ package com.zhanglv.expense.ui.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +20,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,10 +28,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.DateRange
@@ -46,7 +45,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -64,19 +62,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -91,8 +82,15 @@ import com.zhanglv.expense.data.LedgerRepository
 import com.zhanglv.expense.domain.TransactionRecord
 import com.zhanglv.expense.domain.TxType
 import com.zhanglv.expense.ui.theme.AppThemeStyle
+import com.zhanglv.expense.ui.theme.LedgerChip
+import com.zhanglv.expense.ui.theme.LedgerSectionLabel
+import com.zhanglv.expense.ui.theme.LedgerTextField
 import com.zhanglv.expense.ui.theme.LocalAppThemeStyle
+import com.zhanglv.expense.ui.theme.ZzzCircleIconButton
 import com.zhanglv.expense.ui.theme.ZzzDisplayStyle
+import com.zhanglv.expense.ui.theme.ZzzItalicDisplayStyle
+import com.zhanglv.expense.ui.theme.ZzzMonoTagStyle
+import com.zhanglv.expense.ui.theme.ZzzMonthPill
 import com.zhanglv.expense.ui.theme.ZzzPressButton
 import java.time.format.TextStyle
 import java.util.Locale
@@ -135,6 +133,7 @@ fun HomeScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .then(if (zzz) Modifier.background(ZzzBgDeep).zzzDotMatrix() else Modifier)
                 .padding(padding)
                 .consumeWindowInsets(padding)
                 .imePadding(),
@@ -148,13 +147,27 @@ fun HomeScreen(
             ) {
                 if (showLedger) {
                     item(key = "ledger-month") {
-                        MonthPicker(
-                            text = "${state.year}年${state.month}月",
-                            canGoNext = canGoNext,
-                            onPrevious = viewModel::previousMonth,
-                            onNext = viewModel::nextMonth,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        if (zzz) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                ZzzMonthPill(
+                                    text = "${state.year}年${state.month}月",
+                                    canGoNext = canGoNext,
+                                    onPrevious = viewModel::previousMonth,
+                                    onNext = viewModel::nextMonth
+                                )
+                            }
+                        } else {
+                            MonthPicker(
+                                text = "${state.year}年${state.month}月",
+                                canGoNext = canGoNext,
+                                onPrevious = viewModel::previousMonth,
+                                onNext = viewModel::nextMonth,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 } else if (zzz) {
                     item(key = "month-overview") {
@@ -221,33 +234,42 @@ private fun HomeHeader(
     onOpenTheme: () -> Unit
 ) {
     val theme = LocalAppThemeStyle.current
+    val zzz = theme == AppThemeStyle.ZENLESS
     var menuExpanded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().background(theme.background)) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (theme == AppThemeStyle.ZENLESS) {
-                Box(Modifier.weight(1f).padding(vertical = 9.dp)) {
+            if (zzz) {
+                Row(
+                    modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        Modifier
+                            .size(10.dp)
+                            .background(ZzzSignalOrange, CircleShape)
+                            .border(2.dp, ZzzBorderHard, CircleShape)
+                    )
                     Text(
                         text = stringResource(R.string.app_name),
-                        modifier = Modifier
-                            .graphicsLayer { rotationZ = -3f }
-                            .drawBehind {
-                                val depth = 6.dp.toPx()
-                                translate(left = size.width * 0.08f, top = size.height) {
-                                    drawOutline(
-                                        ZzzBrushShape.createOutline(
-                                            Size(size.width * 0.84f, depth), layoutDirection, this
-                                        ),
-                                        ZzzAcidGreen
-                                    )
-                                }
-                            }
-                            .padding(horizontal = 4.dp),
-                        style = ZzzDisplayStyle.copy(fontSize = 34.sp),
-                        color = Color.White
+                        style = ZzzItalicDisplayStyle.copy(fontSize = 25.sp),
+                        color = ZzzInkWhite
                     )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(ZzzAcidGreen)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "ZZZ",
+                            style = ZzzMonoTagStyle.copy(fontSize = 10.sp),
+                            color = ZzzBorderHard
+                        )
+                    }
                 }
             } else {
                 Text(
@@ -258,12 +280,24 @@ private fun HomeHeader(
                 )
             }
             Box {
-                IconButton(onClick = { menuExpanded = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "更多", tint = theme.text)
+                if (zzz) {
+                    ZzzCircleIconButton(onClick = { menuExpanded = true }) {
+                        Icon(
+                            Icons.Default.MoreVert,
+                            contentDescription = "更多",
+                            tint = ZzzInkWhite,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                } else {
+                    IconButton(onClick = { menuExpanded = true }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = "更多", tint = theme.text)
+                    }
                 }
                 DropdownMenu(
                     expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false }
+                    onDismissRequest = { menuExpanded = false },
+                    containerColor = if (zzz) ZzzSurfaceHigh else MaterialTheme.colorScheme.surfaceContainer
                 ) {
                     DropdownMenuItem(
                         text = { Text("分类管理") },
@@ -306,75 +340,114 @@ private fun RecordListHeader(
     onFilter: (Int) -> Unit
 ) {
     val theme = LocalAppThemeStyle.current
+    val zzz = theme == AppThemeStyle.ZENLESS
     val shape = MaterialTheme.shapes.small
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                val titlePlate = when (theme) {
-                    AppThemeStyle.ZENLESS -> Modifier
-                        .graphicsLayer { rotationZ = -3f }
-                        .background(Color.White, ZzzStickerShape)
-                    AppThemeStyle.GENSHIN -> Modifier.background(theme.surface, shape)
-                    else -> Modifier
-                }
-                Text(
-                    "最近流水",
-                    modifier = if (theme == AppThemeStyle.ZENLESS) {
-                        titlePlate.padding(horizontal = 13.dp, vertical = 7.dp)
+                if (zzz) {
+                    LedgerSectionLabel("最近流水")
+                } else {
+                    val titlePlate = if (theme == AppThemeStyle.GENSHIN) {
+                        Modifier.background(theme.surface, shape)
                     } else {
-                        titlePlate.padding(horizontal = 10.dp, vertical = 4.dp)
-                    },
-                    style = if (theme == AppThemeStyle.ZENLESS) {
-                        ZzzDisplayStyle.copy(fontSize = 19.sp)
-                    } else {
-                        homeTitleStyle(theme, section = true)
-                    },
-                    color = if (theme == AppThemeStyle.ZENLESS) Color.Black else theme.text
-                )
-            }
-            IconButton(onClick = onToggleFilters) {
-                Icon(
-                    Icons.Default.Search,
-                    contentDescription = when {
-                        showFilters -> "收起搜索与筛选"
-                        filterActive -> "搜索与筛选，已筛选"
-                        else -> "搜索与筛选"
-                    },
-                    tint = when {
-                        !filterActive -> theme.text
-                        theme == AppThemeStyle.ZENLESS -> ZzzAcidGreen
-                        else -> theme.selection
+                        Modifier
                     }
-                )
+                    Text(
+                        "最近流水",
+                        modifier = titlePlate.padding(horizontal = 10.dp, vertical = 4.dp),
+                        style = homeTitleStyle(theme, section = true),
+                        color = theme.text
+                    )
+                }
+            }
+            if (zzz) {
+                ZzzCircleIconButton(
+                    onClick = onToggleFilters,
+                    highlighted = filterActive || showFilters
+                ) {
+                    Icon(
+                        Icons.Default.Search,
+                        contentDescription = when {
+                            showFilters -> "收起搜索与筛选"
+                            filterActive -> "搜索与筛选，已筛选"
+                            else -> "搜索与筛选"
+                        },
+                        tint = if (filterActive) ZzzAcidGreen else ZzzInkWhite,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+            } else {
+                IconButton(onClick = onToggleFilters) {
+                    Icon(
+                        Icons.Default.Search,
+                        contentDescription = when {
+                            showFilters -> "收起搜索与筛选"
+                            filterActive -> "搜索与筛选，已筛选"
+                            else -> "搜索与筛选"
+                        },
+                        tint = if (filterActive) theme.selection else theme.text
+                    )
+                }
             }
         }
         if (showFilters) {
-            OutlinedTextField(
-                modifier = Modifier.fillMaxWidth(),
-                value = searchText,
-                onValueChange = onSearchChange,
-                label = { Text("搜索分类或备注") },
-                trailingIcon = {
-                    if (searchText.isNotEmpty()) {
-                        IconButton(onClick = { onSearchChange("") }) {
-                            Icon(Icons.Default.Clear, contentDescription = "清空搜索")
+            if (zzz) {
+                LedgerTextField(
+                    modifier = Modifier.fillMaxWidth(),
+                    value = searchText,
+                    onValueChange = onSearchChange,
+                    label = "搜索分类或备注",
+                    singleLine = true,
+                    trailingIcon = if (searchText.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { onSearchChange("") }) {
+                                Icon(Icons.Default.Clear, contentDescription = "清空搜索", tint = ZzzInkMuted)
+                            }
                         }
+                    } else {
+                        null
                     }
-                },
-                shape = shape,
-                singleLine = true
-            )
+                )
+            } else {
+                OutlinedTextField(
+                    modifier = Modifier.fillMaxWidth(),
+                    value = searchText,
+                    onValueChange = onSearchChange,
+                    label = { Text("搜索分类或备注") },
+                    trailingIcon = {
+                        if (searchText.isNotEmpty()) {
+                            IconButton(onClick = { onSearchChange("") }) {
+                                Icon(Icons.Default.Clear, contentDescription = "清空搜索")
+                            }
+                        }
+                    },
+                    shape = shape,
+                    singleLine = true
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
                     HomeViewModel.TYPE_ALL to "全部",
                     TxType.EXPENSE.code to "支出",
                     TxType.INCOME.code to "收入"
                 ).forEach { (code, label) ->
-                    FilterChip(
-                        selected = filterType == code,
-                        onClick = { onFilter(code) },
-                        label = { Text(label) }
-                    )
+                    if (zzz) {
+                        LedgerChip(
+                            selected = filterType == code,
+                            onClick = { onFilter(code) },
+                            label = { Text(label) }
+                        )
+                    } else {
+                        FilterChip(
+                            selected = filterType == code,
+                            onClick = { onFilter(code) },
+                            label = { Text(label) }
+                        )
+                    }
                 }
             }
         }
@@ -383,6 +456,7 @@ private fun RecordListHeader(
 
 @Composable
 private fun DayHeader(day: DayGroup) {
+    val zzz = LocalAppThemeStyle.current == AppThemeStyle.ZENLESS
     val colors = MaterialTheme.colorScheme
     val weekday = day.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.CHINA)
     val totals = buildList {
@@ -390,22 +464,40 @@ private fun DayHeader(day: DayGroup) {
         if (day.expenseCents > 0) add("支 ${day.expenseText.asYuan()}")
     }
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 3.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = if (zzz) 4.dp else 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        if (zzz) {
+            Box(
+                Modifier
+                    .width(3.dp)
+                    .height(12.dp)
+                    .background(ZzzSignalOrange, RoundedCornerShape(2.dp))
+            )
+        }
         Text(
             "${day.date.monthValue}月${day.date.dayOfMonth}日 $weekday",
             modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.labelLarge,
-            color = colors.onSurfaceVariant
+            style = if (zzz) {
+                ZzzDisplayStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            } else {
+                MaterialTheme.typography.labelLarge
+            },
+            color = if (zzz) ZzzInkWhite else colors.onSurfaceVariant
         )
         Text(
             totals.joinToString("  "),
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.End,
-            style = MaterialTheme.typography.labelMedium,
-            color = colors.onSurfaceVariant
+            style = if (zzz) {
+                ZzzMonoTagStyle.copy(fontSize = 12.sp)
+            } else {
+                MaterialTheme.typography.labelMedium
+            },
+            color = if (zzz) ZzzInkMuted else colors.onSurfaceVariant
         )
     }
 }
@@ -414,33 +506,32 @@ private fun DayHeader(day: DayGroup) {
 private fun RecordRow(record: TransactionRecord, onClick: () -> Unit) {
     val theme = LocalAppThemeStyle.current
     val zzz = theme == AppThemeStyle.ZENLESS
-    val shape = if (zzz) RectangleShape else MaterialTheme.shapes.small
+    val shape = if (zzz) ZzzSlotShape else MaterialTheme.shapes.small
     val income = record.type == TxType.INCOME
     val timeline = theme == AppThemeStyle.WUTHERING
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (zzz) Color(0xFF100F11) else theme.surface)
+            .background(if (zzz) ZzzSurface else theme.surface)
+            .then(
+                if (zzz) Modifier.border(1.dp, ZzzBorderMuted, shape) else Modifier
+            )
             .clickable(onClick = onClick)
-            .heightIn(min = 56.dp)
+            .heightIn(min = 58.dp)
             .drawBehind {
-                if (zzz) {
-                    val y = size.height - 0.5.dp.toPx()
-                    drawLine(
-                        Color.White.copy(alpha = 0.36f),
-                        Offset(10.dp.toPx(), y),
-                        Offset(size.width - 10.dp.toPx(), y),
-                        strokeWidth = 1.dp.toPx()
-                    )
-                }
                 if (timeline) {
                     val x = 9.dp.toPx()
                     drawLine(theme.selection.copy(alpha = 0.34f), Offset(x, 0f), Offset(x, size.height))
                     drawCircle(theme.selection, 2.5.dp.toPx(), Offset(x, size.height / 2))
                 }
             }
-            .padding(start = if (timeline) 20.dp else 12.dp, end = 12.dp, top = 9.dp, bottom = 9.dp),
+            .padding(
+                start = if (timeline) 20.dp else 12.dp,
+                end = 12.dp,
+                top = 10.dp,
+                bottom = 10.dp
+            ),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -461,19 +552,36 @@ private fun RecordRow(record: TransactionRecord, onClick: () -> Unit) {
             }
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(record.categoryName, style = MaterialTheme.typography.bodyLarge, color = theme.text)
+            Text(
+                record.categoryName,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontWeight = if (zzz) FontWeight.Bold else FontWeight.Normal
+                ),
+                color = theme.text
+            )
             if (record.note.isNotBlank()) {
                 Text(
-                    record.note, style = MaterialTheme.typography.bodySmall, color = theme.mutedText,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                    record.note,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = theme.mutedText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
         Text(
             record.signedAmountText.asYuan(),
             modifier = Modifier.weight(0.9f),
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = if (income && !zzz) theme.selection else theme.text,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontWeight = FontWeight.Bold,
+                fontFeatureSettings = "tnum"
+            ),
+            color = when {
+                zzz && income -> ZzzAcidGreen
+                zzz -> ZzzInkWhite
+                income -> theme.selection
+                else -> theme.text
+            },
             textAlign = TextAlign.End
         )
     }
@@ -488,12 +596,46 @@ private fun HomeNavigation(
     onStats: () -> Unit
 ) {
     val theme = LocalAppThemeStyle.current
-    val paperBar = theme == AppThemeStyle.ZENLESS
-    val bar = if (paperBar) Color.White else theme.surface
-    val unselected = if (paperBar) Color.Black else theme.mutedText
-    val selectedBackground = if (paperBar) ZzzAcidGreen else theme.selection
-    val selectedForeground = if (paperBar) Color.Black else theme.background
-    Column(Modifier.background(bar)) {
+    val zzz = theme == AppThemeStyle.ZENLESS
+    if (zzz) {
+        Column(Modifier.fillMaxWidth().background(ZzzBgDeep)) {
+            HorizontalDivider(color = ZzzBorderMetal, thickness = 1.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(ZzzSurface)
+                        .border(1.dp, ZzzBorderMuted, RoundedCornerShape(20.dp))
+                        .selectableGroup()
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    LedgerTab(Modifier.weight(1f), "首页", !showLedger, ZzzInkMuted, ZzzAcidGreen, ZzzBorderHard, onHome) {
+                        Icon(Icons.Default.Home, contentDescription = null)
+                    }
+                    LedgerTab(Modifier.weight(1f), "账单", showLedger, ZzzInkMuted, ZzzAcidGreen, ZzzBorderHard, onLedger) {
+                        Icon(Icons.AutoMirrored.Filled.List, contentDescription = null)
+                    }
+                    LedgerTab(Modifier.weight(1f), "统计", false, ZzzInkMuted, ZzzAcidGreen, ZzzBorderHard, onStats) { tint ->
+                        StatsBarIcon(tint)
+                    }
+                    LedgerTab(Modifier.weight(1f), "日历", false, ZzzInkMuted, ZzzAcidGreen, ZzzBorderHard, onCalendar) {
+                        Icon(Icons.Default.DateRange, contentDescription = null)
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    Column(Modifier.background(theme.surface)) {
         HorizontalDivider(color = theme.outline.copy(alpha = 0.5f))
         Row(
             modifier = Modifier.fillMaxWidth().navigationBarsPadding()
@@ -501,28 +643,33 @@ private fun HomeNavigation(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.Top
         ) {
-            LedgerTab(Modifier.weight(1f), "首页", !showLedger, unselected, selectedBackground, selectedForeground, onHome) {
+            LedgerTab(Modifier.weight(1f), "首页", !showLedger, theme.mutedText, theme.selection, theme.background, onHome) {
                 Icon(Icons.Default.Home, contentDescription = null)
             }
-            LedgerTab(Modifier.weight(1f), "账单", showLedger, unselected, selectedBackground, selectedForeground, onLedger) {
+            LedgerTab(Modifier.weight(1f), "账单", showLedger, theme.mutedText, theme.selection, theme.background, onLedger) {
                 Icon(Icons.AutoMirrored.Filled.List, contentDescription = null)
             }
-            LedgerTab(Modifier.weight(1f), "统计", false, unselected, selectedBackground, selectedForeground, onStats) { tint ->
-                Canvas(Modifier.size(24.dp)) {
-                    for (index in 0..2) {
-                        val height = 0.34f + index * 0.22f
-                        val x = size.width * (0.23f + index * 0.27f)
-                        drawLine(
-                            tint, Offset(x, size.height * 0.85f),
-                            Offset(x, size.height * (0.85f - height)),
-                            strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round
-                        )
-                    }
-                }
+            LedgerTab(Modifier.weight(1f), "统计", false, theme.mutedText, theme.selection, theme.background, onStats) { tint ->
+                StatsBarIcon(tint)
             }
-            LedgerTab(Modifier.weight(1f), "日历", false, unselected, selectedBackground, selectedForeground, onCalendar) {
+            LedgerTab(Modifier.weight(1f), "日历", false, theme.mutedText, theme.selection, theme.background, onCalendar) {
                 Icon(Icons.Default.DateRange, contentDescription = null)
             }
+        }
+    }
+}
+
+@Composable
+private fun StatsBarIcon(tint: Color) {
+    Canvas(Modifier.size(24.dp)) {
+        for (index in 0..2) {
+            val height = 0.34f + index * 0.22f
+            val x = size.width * (0.23f + index * 0.27f)
+            drawLine(
+                tint, Offset(x, size.height * 0.85f),
+                Offset(x, size.height * (0.85f - height)),
+                strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round
+            )
         }
     }
 }
@@ -539,15 +686,14 @@ private fun LedgerTab(
     icon: @Composable (Color) -> Unit
 ) {
     val zzz = LocalAppThemeStyle.current == AppThemeStyle.ZENLESS
-    val shape = if (zzz) ZzzTabStickerShape else MaterialTheme.shapes.small
+    val shape = if (zzz) ZzzPillShape else MaterialTheme.shapes.small
     val tint = if (selected) selectedForeground else defaultColor
-    val background = Modifier.background(if (selected) selectedBackground else Color.Transparent, shape)
     Column(
         modifier = modifier
-            .then(if (zzz) Modifier else Modifier.clip(shape))
-            .then(background)
+            .clip(shape)
+            .background(if (selected) selectedBackground else Color.Transparent, shape)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-            .heightIn(min = 53.dp)
+            .heightIn(min = if (zzz) 48.dp else 53.dp)
             .padding(vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -557,7 +703,11 @@ private fun LedgerTab(
         }
         Text(
             label,
-            style = if (zzz) ZzzDisplayStyle.copy(fontSize = 13.sp) else MaterialTheme.typography.labelMedium,
+            style = when {
+                zzz && selected -> ZzzItalicDisplayStyle.copy(fontSize = 12.sp)
+                zzz -> ZzzDisplayStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                else -> MaterialTheme.typography.labelMedium
+            },
             color = tint,
             textAlign = TextAlign.Center
         )
@@ -572,169 +722,174 @@ private fun ZzzMonthOverview(
     onNext: () -> Unit,
     onAddRecord: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ZzzMonthSticker(
-            text = "${state.year}年${state.month}月",
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ZzzAssetCard(
+            state = state,
             canGoNext = canGoNext,
             onPrevious = onPrevious,
-            onNext = onNext,
-            modifier = Modifier.align(Alignment.End).padding(end = 4.dp)
+            onNext = onNext
         )
-        ZzzAssetCard(state)
         ZzzAddRecordButton(onClick = onAddRecord)
     }
 }
 
 @Composable
-internal fun ZzzMonthSticker(
-    text: String,
+private fun ZzzAssetCard(
+    state: HomeUiState,
     canGoNext: Boolean,
     onPrevious: () -> Unit,
-    onNext: () -> Unit,
-    modifier: Modifier = Modifier
+    onNext: () -> Unit
 ) {
-    val colors = IconButtonDefaults.iconButtonColors(
-        contentColor = Color.Black,
-        disabledContentColor = Color.Black.copy(alpha = 0.40f)
-    )
-    Row(
-        modifier = modifier
-            .widthIn(max = 220.dp)
-            .graphicsLayer { rotationZ = -3f }
-            .background(ZzzAcidGreen, ZzzStickerShape),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(onClick = onPrevious, colors = colors) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "上个月")
-        }
-        Text(
-            text = text,
-            modifier = Modifier.weight(1f, fill = false),
-            style = ZzzDisplayStyle.copy(fontSize = 16.sp),
-            textAlign = TextAlign.Center,
-            color = Color.Black
-        )
-        IconButton(onClick = onNext, enabled = canGoNext, colors = colors) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "下个月")
-        }
-    }
-}
-
-@Composable
-private fun ZzzAssetCard(state: HomeUiState) {
     val balance = state.balanceText.asYuan()
+    val balanceNegative = state.balanceText.startsWith("-")
     val amountSize = when {
-        balance.length > 18 -> 29.sp
-        balance.length > 12 -> 38.sp
-        else -> 57.sp
+        balance.length > 18 -> 26.sp
+        balance.length > 12 -> 34.sp
+        else -> 44.sp
     }
 
-    Box(Modifier.fillMaxWidth()) {
-        Box(
-            Modifier.matchParentSize()
-                .clip(ZzzAssetCardShape)
-                .background(Color.White)
-        ) {
-            ZzzCardBackdrop(Modifier.matchParentSize())
-        }
-
-        Column(
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(ZzzPanelShape)
+            .background(ZzzSurface)
+            .zzzHardwareBorder(ZzzPanelShape)
+    ) {
+        // 顶栏状态条：左“本月结余” + 右内嵌月份胶囊
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 22.dp, top = 32.dp, end = 22.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .background(ZzzSurfaceHigh)
+                .zzzDiagonalStripes(
+                    stripeColor = Color.White.copy(alpha = 0.045f),
+                    spacing = 10.dp,
+                    strokeWidth = 3.dp
+                )
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = "本月结余",
-                modifier = Modifier
-                    .graphicsLayer { rotationZ = -3f }
-                    .zzzHighlightBand()
-                    .padding(horizontal = 4.dp),
-                style = ZzzDisplayStyle.copy(fontSize = 22.sp),
-                color = Color.Black
-            )
-            Text(
-                text = balance,
-                modifier = Modifier.zzzHighlightBand().padding(horizontal = 4.dp, vertical = 4.dp),
-                style = ZzzDisplayStyle.copy(
-                    fontSize = amountSize,
-                    letterSpacing = (-0.5).sp,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = Color.Black
-            )
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    Modifier
+                        .size(8.dp)
+                        .background(ZzzSignalOrange, CircleShape)
+                )
+                Text(
+                    text = "本月结余",
+                    style = ZzzItalicDisplayStyle.copy(fontSize = 15.sp),
+                    color = ZzzInkWhite
+                )
+            }
+            ZzzMonthPill(
+                text = "${state.year}年${state.month}月",
+                canGoNext = canGoNext,
+                onPrevious = onPrevious,
+                onNext = onNext
+            )
+        }
+
+        HorizontalDivider(color = ZzzBorderMuted, thickness = 1.dp)
+
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            // 主结余内凹屏幕槽
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(ZzzSlotShape)
+                    .background(ZzzRecessed)
+                    .border(1.dp, ZzzBorderMuted, ZzzSlotShape)
+                    .zzzDotMatrix(dotColor = Color.White.copy(alpha = 0.035f), step = 10.dp)
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    Modifier
+                        .width(4.dp)
+                        .height(42.dp)
+                        .background(
+                            if (balanceNegative) ZzzSignalOrange else ZzzAcidGreen,
+                            RoundedCornerShape(2.dp)
+                        )
+                )
+                Text(
+                    text = balance,
+                    modifier = Modifier.weight(1f),
+                    style = ZzzItalicDisplayStyle.copy(
+                        fontSize = amountSize,
+                        letterSpacing = (-0.5).sp,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = if (balanceNegative) ZzzSignalOrange else ZzzInkWhite,
+                    maxLines = 1
+                )
+            }
+
+            // 底部收支双舱
+            Row(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                ZzzSummaryValue("收入", state.incomeText.asYuan(), Modifier.weight(1f))
-                Canvas(Modifier.size(width = 15.dp, height = 47.dp)) {
-                    drawLine(
-                        color = Color.Black,
-                        start = Offset(size.width * 0.06f, size.height * 0.97f),
-                        end = Offset(size.width * 0.94f, size.height * 0.03f),
-                        strokeWidth = 1.5.dp.toPx()
-                    )
-                }
-                ZzzSummaryValue("支出", state.expenseText.asYuan(), Modifier.weight(1f))
+                ZzzSummaryCabin(
+                    label = "收入",
+                    value = state.incomeText.asYuan(),
+                    dotColor = ZzzAcidGreen,
+                    valueColor = ZzzAcidGreen,
+                    modifier = Modifier.weight(1f)
+                )
+                ZzzSummaryCabin(
+                    label = "支出",
+                    value = state.expenseText.asYuan(),
+                    dotColor = ZzzSignalOrange,
+                    valueColor = ZzzInkWhite,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }
 }
 
-private fun Modifier.zzzHighlightBand(): Modifier = drawBehind {
-    val bandSize = Size(size.width, size.height * 0.34f)
-    translate(top = size.height * 0.66f) {
-        drawOutline(ZzzBrushShape.createOutline(bandSize, layoutDirection, this), ZzzAcidGreen)
-    }
-}
-
 @Composable
-private fun ZzzSummaryValue(label: String, value: String, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, style = ZzzDisplayStyle.copy(fontSize = 16.sp), color = Color.Black)
+private fun ZzzSummaryCabin(
+    label: String,
+    value: String,
+    dotColor: Color,
+    valueColor: Color,
+    modifier: Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(ZzzSlotShape)
+            .background(ZzzRecessed)
+            .border(1.dp, ZzzBorderMuted, ZzzSlotShape)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(Modifier.size(6.dp).background(dotColor, CircleShape))
+            Text(
+                text = label,
+                style = ZzzDisplayStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                color = ZzzInkMuted
+            )
+        }
         Text(
-            value,
-            style = ZzzDisplayStyle.copy(fontSize = 22.sp, fontFeatureSettings = "tnum"),
-            color = Color.Black
+            text = value,
+            style = ZzzItalicDisplayStyle.copy(fontSize = 19.sp, fontFeatureSettings = "tnum"),
+            color = valueColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
-    }
-}
-
-@Composable
-private fun ZzzCardBackdrop(modifier: Modifier) {
-    Box(modifier) {
-        Image(
-            painter = painterResource(R.drawable.theme_street_print),
-            contentDescription = null,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .fillMaxWidth(0.65f)
-                .height(100.dp),
-            contentScale = ContentScale.Crop,
-            alignment = Alignment.BottomEnd,
-            alpha = 0.24f
-        )
-        Canvas(Modifier.matchParentSize()) {
-            val step = 4.5.dp.toPx()
-            for (column in 0..21) {
-                for (row in 0..13) {
-                    if (column + row > 21) continue
-                    val x = size.width - (column + 0.5f) * step
-                    val y = (row + 0.5f + column * 0.18f) * step
-                    val alpha = 0.31f * (1f - (column + row) / 25f)
-                    drawCircle(Color.Black.copy(alpha = alpha), 0.86.dp.toPx(), Offset(x, y))
-                    if (column + row < 10) {
-                        drawCircle(
-                            Color.Black.copy(alpha = alpha * 0.7f),
-                            0.76.dp.toPx(),
-                            Offset(size.width - x, size.height - y)
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -743,14 +898,13 @@ private fun ZzzAddRecordButton(onClick: () -> Unit) {
     ZzzPressButton(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        minHeight = 62.dp,
-        contentPadding = PaddingValues(horizontal = 26.dp, vertical = 12.dp)
+        minHeight = 58.dp,
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
     ) {
-        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(25.dp))
+        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(22.dp))
         Text(
             text = "记一笔",
-            modifier = Modifier.graphicsLayer { rotationZ = -2f },
-            style = ZzzDisplayStyle.copy(fontSize = 25.sp),
+            style = ZzzItalicDisplayStyle.copy(fontSize = 21.sp),
             textAlign = TextAlign.Center
         )
     }
@@ -761,9 +915,24 @@ internal fun ZzzCategoryBadge(categoryName: String, income: Boolean) {
     val label = categoryName.trim()
     val category = ZzzCategoryIcon.entries.firstOrNull { label in it.aliases }
         ?: if (income) ZzzCategoryIcon.WALLET else ZzzCategoryIcon.RECEIPT
+    val shape = RoundedCornerShape(12.dp)
+    val border = if (income) ZzzAcidGreen.copy(alpha = 0.75f) else ZzzBorderMetal
+    val iconTint = if (income) ZzzAcidGreen else ZzzInkWhite
 
-    Box(Modifier.size(36.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
-        Icon(category.vector, contentDescription = null, modifier = Modifier.size(22.dp), tint = Color.Black)
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .clip(shape)
+            .background(ZzzRecessed)
+            .border(1.5.dp, border, shape),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            category.vector,
+            contentDescription = null,
+            modifier = Modifier.size(21.dp),
+            tint = iconTint
+        )
     }
 }
 
@@ -821,7 +990,7 @@ private enum class ZzzCategoryIcon(
             viewportHeight = 24f
         ).addPath(
             pathData = PathParser().parsePathString(path).toNodes(),
-            stroke = SolidColor(Color.Black),
+            stroke = SolidColor(Color.White),
             strokeLineWidth = 2.4f,
             strokeLineCap = StrokeCap.Round,
             strokeLineJoin = StrokeJoin.Round

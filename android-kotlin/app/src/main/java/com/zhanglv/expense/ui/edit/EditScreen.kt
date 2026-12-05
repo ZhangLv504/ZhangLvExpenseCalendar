@@ -1,5 +1,6 @@
 package com.zhanglv.expense.ui.edit
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,7 +40,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zhanglv.expense.data.LedgerRepository
 import com.zhanglv.expense.domain.DateUtil
 import com.zhanglv.expense.domain.TxType
-import com.zhanglv.expense.ui.home.ZzzInfoPanelShape
+import com.zhanglv.expense.ui.home.ZzzBgDeep
+import com.zhanglv.expense.ui.home.ZzzPanelShape
+import com.zhanglv.expense.ui.home.zzzDotMatrix
 import com.zhanglv.expense.ui.theme.LedgerActionBar
 import com.zhanglv.expense.ui.theme.LedgerButton
 import com.zhanglv.expense.ui.theme.LedgerChip
@@ -120,6 +123,7 @@ fun EditScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(if (isZzzTheme) Modifier.background(ZzzBgDeep).zzzDotMatrix() else Modifier)
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp),
@@ -202,7 +206,7 @@ fun EditScreen(
                 .toEpochMilli()
         )
         DatePickerDialog(
-            shape = if (isZzzTheme) ZzzInfoPanelShape else DatePickerDefaults.shape,
+            shape = if (isZzzTheme) ZzzPanelShape else DatePickerDefaults.shape,
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(

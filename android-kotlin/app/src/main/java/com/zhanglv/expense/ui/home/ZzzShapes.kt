@@ -1,119 +1,154 @@
 package com.zhanglv.expense.ui.home
 
-import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlin.math.min
+
+// 绝区零（新艾利都 / 绳网）核心色板
+internal val ZzzBgDeep = Color(0xFF0C0C0F)
+internal val ZzzSurface = Color(0xFF1A1A1F)
+internal val ZzzSurfaceHigh = Color(0xFF24242C)
+internal val ZzzRecessed = Color(0xFF111115)
 
 internal val ZzzAcidGreen = Color(0xFFD8FA00)
+internal val ZzzSignalOrange = Color(0xFFFF6600)
+internal val ZzzAlertRed = Color(0xFFFF453A)
 
-internal val ZzzAssetCardShape = GenericShape { size, _ ->
-    val width = size.width
-    val height = size.height
-    val rise = min(width * 0.075f, height * 0.12f)
-    moveTo(width * 0.025f, rise)
-    lineTo(width * 0.14f, rise * 0.89f)
-    lineTo(width * 0.158f, rise * 0.96f)
-    lineTo(width * 0.43f, rise * 0.62f)
-    lineTo(width * 0.46f, rise * 0.73f)
-    lineTo(width * 0.96f, 0f)
-    lineTo(width, rise * 0.16f)
-    lineTo(width * 0.968f, height * 0.75f)
-    lineTo(width * 0.989f, height * 0.91f)
-    lineTo(width * 0.72f, height * 0.975f)
-    lineTo(width * 0.708f, height * 0.95f)
-    lineTo(width * 0.33f, height)
-    lineTo(width * 0.32f, height * 0.982f)
-    lineTo(width * 0.02f, height)
-    lineTo(0f, height * 0.83f)
-    close()
+internal val ZzzBorderHard = Color(0xFF000000)
+internal val ZzzBorderMetal = Color(0xFF3E3E48)
+internal val ZzzBorderMuted = Color(0xFF2B2B33)
+
+internal val ZzzInkWhite = Color(0xFFF6F7F9)
+internal val ZzzInkMuted = Color(0xFF9496A1)
+
+internal val ZzzChartPalette = listOf(
+    ZzzAcidGreen,
+    ZzzSignalOrange,
+    Color(0xFF00E5FF),
+    ZzzAlertRed,
+    Color(0xFFB366FF),
+    Color(0xFFFFE600),
+    Color(0xFFFF6B9D),
+    ZzzInkMuted
+)
+
+// 硬件机壳与胶囊几何形状
+internal val ZzzPanelShape = RoundedCornerShape(
+    topStart = 20.dp,
+    topEnd = 20.dp,
+    bottomEnd = 20.dp,
+    bottomStart = 6.dp
+)
+internal val ZzzCardShape = RoundedCornerShape(18.dp)
+internal val ZzzSlotShape = RoundedCornerShape(14.dp)
+internal val ZzzPillShape = RoundedCornerShape(50)
+internal val ZzzTagShape = RoundedCornerShape(
+    topStart = 10.dp,
+    topEnd = 10.dp,
+    bottomEnd = 10.dp,
+    bottomStart = 3.dp
+)
+internal val ZzzInputShape = RoundedCornerShape(14.dp)
+
+/** 在边界内绘制 45° 斜向竞速/警戒条纹，可选限制顶部条带高度。 */
+internal fun Modifier.zzzDiagonalStripes(
+    stripeColor: Color,
+    spacing: Dp = 10.dp,
+    strokeWidth: Dp = 3.dp,
+    maxHeight: Dp? = null
+): Modifier = drawBehind {
+    val step = spacing.toPx().coerceAtLeast(2f)
+    val widthPx = strokeWidth.toPx()
+    val clipBottom = maxHeight?.toPx()?.coerceAtMost(size.height) ?: size.height
+    clipRect(left = 0f, top = 0f, right = size.width, bottom = clipBottom) {
+        var x = -clipBottom
+        while (x < size.width + clipBottom) {
+            drawLine(
+                color = stripeColor,
+                start = Offset(x, clipBottom),
+                end = Offset(x + clipBottom, 0f),
+                strokeWidth = widthPx
+            )
+            x += step
+        }
+    }
 }
 
-internal val ZzzAddButtonShape = GenericShape { size, _ ->
-    val width = size.width
-    val height = size.height
-    val cut = min(width * 0.10f, height * 0.55f)
-    moveTo(cut, height * 0.14f)
-    lineTo(width - cut * 0.60f, 0f)
-    lineTo(width, height * 0.25f)
-    lineTo(width - cut * 0.88f, height * 0.91f)
-    lineTo(cut * 0.61f, height)
-    lineTo(0f, height * 0.76f)
-    close()
+/** 绘制精密 CRT 点阵底纹。 */
+internal fun Modifier.zzzDotMatrix(
+    dotColor: Color = Color.White.copy(alpha = 0.045f),
+    step: Dp = 12.dp,
+    radius: Dp = 0.8.dp
+): Modifier = drawBehind {
+    val stepPx = step.toPx().coerceAtLeast(4f)
+    val radiusPx = radius.toPx()
+    var y = stepPx * 0.5f
+    while (y < size.height) {
+        var x = stepPx * 0.5f
+        while (x < size.width) {
+            drawCircle(color = dotColor, radius = radiusPx, center = Offset(x, y))
+            x += stepPx
+        }
+        y += stepPx
+    }
 }
 
-internal val ZzzStickerShape = GenericShape { size, _ ->
-    val width = size.width
-    val height = size.height
-    moveTo(width * 0.06f, height * 0.12f)
-    lineTo(width * 0.91f, 0f)
-    lineTo(width * 0.94f, height * 0.21f)
-    lineTo(width * 0.93f, height * 0.31f)
-    lineTo(width, height * 0.81f)
-    lineTo(width * 0.04f, height)
-    lineTo(width * 0.018f, height * 0.70f)
-    lineTo(width * 0.03f, height * 0.57f)
-    close()
+/** 外黑粗框 + 内金属灰细框的双层硬件机壳描边（不占用布局 padding）。 */
+internal fun Modifier.zzzHardwareBorder(
+    shape: Shape,
+    outerColor: Color = ZzzBorderHard,
+    innerColor: Color = ZzzBorderMetal,
+    outerWidth: Dp = 2.dp,
+    innerWidth: Dp = 1.dp
+): Modifier = drawWithCache {
+    val outerPx = outerWidth.toPx()
+    val innerPx = innerWidth.toPx()
+    val outerInset = outerPx / 2f
+    val innerInset = outerPx + innerPx / 2f
+
+    val outerSize = Size(
+        (size.width - outerPx).coerceAtLeast(0f),
+        (size.height - outerPx).coerceAtLeast(0f)
+    )
+    val innerSize = Size(
+        (size.width - outerPx * 2f - innerPx).coerceAtLeast(0f),
+        (size.height - outerPx * 2f - innerPx).coerceAtLeast(0f)
+    )
+    val outerOutline = shape.createOutline(outerSize, layoutDirection, this)
+    val innerOutline = shape.createOutline(innerSize, layoutDirection, this)
+
+    onDrawWithContent {
+        drawContent()
+        if (innerSize.width > 0f && innerSize.height > 0f && innerPx > 0f) {
+            translate(innerInset, innerInset) {
+                drawOutline(innerOutline, innerColor, style = Stroke(width = innerPx))
+            }
+        }
+        if (outerSize.width > 0f && outerSize.height > 0f && outerPx > 0f) {
+            translate(outerInset, outerInset) {
+                drawOutline(outerOutline, outerColor, style = Stroke(width = outerPx))
+            }
+        }
+    }
 }
 
-internal val ZzzTabStickerShape = GenericShape { size, _ ->
-    val width = size.width
-    val height = size.height
-    moveTo(width * 0.12f, height * 0.09f)
-    lineTo(width * 0.83f, 0f)
-    lineTo(width, height * 0.20f)
-    lineTo(width * 0.87f, height * 0.90f)
-    lineTo(width * 0.16f, height)
-    lineTo(0f, height * 0.76f)
-    close()
-}
-
-internal val ZzzInfoPanelShape = GenericShape { size, _ ->
-    val width = size.width
-    val height = size.height
-    val cut = min(width * 0.055f, height * 0.12f)
-    moveTo(0f, cut)
-    lineTo(width * 0.69f, 0f)
-    lineTo(width - cut, 0f)
-    lineTo(width, cut)
-    lineTo(width, height - cut)
-    lineTo(width * 0.30f, height)
-    lineTo(cut, height)
-    lineTo(0f, height - cut)
-    close()
-}
-
-internal val ZzzBrushShape = GenericShape { size, _ ->
-    val width = size.width
-    val height = size.height
-    moveTo(width * 0.018f, height * 0.26f)
-    lineTo(width * 0.25f, height * 0.20f)
-    lineTo(width * 0.265f, height * 0.26f)
-    lineTo(width * 0.59f, height * 0.11f)
-    lineTo(width * 0.83f, height * 0.07f)
-    lineTo(width * 0.99f, 0f)
-    lineTo(width * 0.978f, height * 0.21f)
-    lineTo(width, height * 0.69f)
-    lineTo(width * 0.71f, height * 0.84f)
-    lineTo(width * 0.40f, height * 0.86f)
-    lineTo(width * 0.39f, height * 0.80f)
-    lineTo(width * 0.012f, height)
-    lineTo(0f, height * 0.67f)
-    close()
-}
-
-/** Draws the same outline offset diagonally, with a flat black fill. */
-internal fun Modifier.zzzHardShadow(shape: Shape, offset: Dp = 4.dp): Modifier = drawWithCache {
+/** 简洁硬阴影，用于必要浮层与街机按键。 */
+internal fun Modifier.zzzHardShadow(shape: Shape, offset: Dp = 3.dp): Modifier = drawWithCache {
     val shadowOutline = shape.createOutline(size, layoutDirection, this)
     val shift = offset.toPx()
     onDrawWithContent {
-        translate(shift, shift) { drawOutline(shadowOutline, Color.Black) }
+        translate(shift, shift) { drawOutline(shadowOutline, ZzzBorderHard) }
         drawContent()
     }
 }
