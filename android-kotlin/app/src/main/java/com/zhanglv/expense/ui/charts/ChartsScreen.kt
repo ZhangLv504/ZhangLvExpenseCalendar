@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,14 +34,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zhanglv.expense.data.LedgerRepository
 import com.zhanglv.expense.domain.CategoryStat
-import com.zhanglv.expense.domain.Money
 import com.zhanglv.expense.domain.MonthPoint
-import com.zhanglv.expense.ui.theme.LocalThemePalette
-import com.zhanglv.expense.ui.theme.components.AmountText
-import com.zhanglv.expense.ui.theme.components.AppScaffold
-import com.zhanglv.expense.ui.theme.components.SurfaceCard
-import com.zhanglv.expense.ui.theme.components.themeChartColors
+import com.zhanglv.expense.ui.theme.LedgerPanel
+import com.zhanglv.expense.ui.theme.LedgerSectionLabel
+import com.zhanglv.expense.ui.theme.LedgerTopBar
+import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChartsScreen(
     repository: LedgerRepository,
@@ -53,7 +54,14 @@ fun ChartsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    AppScaffold(title = "图表", onBack = onBack) { innerPadding ->
+    Scaffold(
+        topBar = {
+            LedgerTopBar(
+                title = "图表",
+                onBack = onBack
+            )
+        }
+    ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -69,21 +77,18 @@ fun ChartsScreen(
 
 @Composable
 private fun ChartCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    val palette = LocalThemePalette.current
-    SurfaceCard(
+    LedgerPanel(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = palette.onSurface
-            )
+            LedgerSectionLabel(title)
             content()
         }
     }
@@ -91,19 +96,17 @@ private fun ChartCard(title: String, content: @Composable ColumnScope.() -> Unit
 
 @Composable
 private fun EmptyHint(text: String) {
-    val palette = LocalThemePalette.current
     Text(
         modifier = Modifier.fillMaxWidth(),
         text = text,
         style = MaterialTheme.typography.bodySmall,
-        color = palette.onSurfaceVariant,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center
     )
 }
 
 @Composable
 private fun LegendDot(color: Color, label: String) {
-    val palette = LocalThemePalette.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
@@ -114,17 +117,16 @@ private fun LegendDot(color: Color, label: String) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = palette.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
 
 @Composable
 private fun TrendCard(points: List<MonthPoint>) {
-    val palette = LocalThemePalette.current
-    val incomeColor = palette.primary
-    val expenseColor = palette.error
-    val labelColor = palette.onSurfaceVariant
+    val incomeColor = MaterialTheme.colorScheme.primary
+    val expenseColor = MaterialTheme.colorScheme.error
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
 
     ChartCard(title = "近 ${points.size} 个月收支") {
         if (points.isEmpty() || points.all { it.incomeCents == 0L && it.expenseCents == 0L }) {
@@ -183,9 +185,8 @@ private fun TrendCard(points: List<MonthPoint>) {
 
 @Composable
 private fun DailyExpenseCard(values: List<Long>) {
-    val palette = LocalThemePalette.current
-    val expenseColor = palette.error
-    val labelColor = palette.onSurfaceVariant
+    val expenseColor = MaterialTheme.colorScheme.error
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val total = values.sum()
 
     ChartCard(title = "当月每日消费") {
@@ -223,11 +224,10 @@ private fun DailyExpenseCard(values: List<Long>) {
                     )
                 }
             }
-            AmountText(
-                text = "合计 " + Money.format(total),
-                color = labelColor,
+            Text(
+                text = "合计 " + com.zhanglv.expense.domain.Money.format(total),
                 style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.fillMaxWidth()
+                color = labelColor
             )
         }
     }
@@ -235,8 +235,17 @@ private fun DailyExpenseCard(values: List<Long>) {
 
 @Composable
 private fun CategoryPieCard(categories: List<CategoryStat>) {
-    val palette = LocalThemePalette.current
-    val chartColors = themeChartColors()
+    val surface = MaterialTheme.colorScheme.surface
+    val palette = listOf(
+        MaterialTheme.colorScheme.primary,
+        MaterialTheme.colorScheme.tertiary,
+        MaterialTheme.colorScheme.secondary,
+        MaterialTheme.colorScheme.error,
+        Color(0xFF7E57C2),
+        Color(0xFF26A69A),
+        Color(0xFFFFA726),
+        Color(0xFF8D6E63)
+    )
     val total = categories.sumOf { it.totalCents }
 
     ChartCard(title = "本月支出分类占比") {
@@ -252,7 +261,7 @@ private fun CategoryPieCard(categories: List<CategoryStat>) {
                     categories.forEachIndexed { index, stat ->
                         val sweep = stat.totalCents.toFloat() / total.toFloat() * 360f
                         drawArc(
-                            color = chartColors[index % chartColors.size],
+                            color = palette[index % palette.size],
                             startAngle = startAngle,
                             sweepAngle = sweep,
                             useCenter = true,
@@ -261,7 +270,7 @@ private fun CategoryPieCard(categories: List<CategoryStat>) {
                         )
                         startAngle += sweep
                     }
-                    drawCircle(color = palette.surface, radius = size.minDimension / 4f)
+                    drawCircle(color = surface, radius = size.minDimension / 4f)
                 }
             }
             categories.forEachIndexed { index, stat ->
@@ -272,19 +281,23 @@ private fun CategoryPieCard(categories: List<CategoryStat>) {
                     Box(
                         modifier = Modifier
                             .size(10.dp)
-                            .background(chartColors[index % chartColors.size], CircleShape)
+                            .background(palette[index % palette.size], CircleShape)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         modifier = Modifier.weight(1f),
                         text = stat.name,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.onSurface
+                        style = MaterialTheme.typography.bodySmall
                     )
-                    AmountText(
-                        text = "${stat.amountText} · ${stat.percent}%",
-                        color = palette.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelSmall
+                    Text(
+                        text = String.format(
+                            Locale.CHINA,
+                            "%s · %d%%",
+                            stat.amountText,
+                            stat.percent
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

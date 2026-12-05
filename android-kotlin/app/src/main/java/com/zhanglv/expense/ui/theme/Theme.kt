@@ -1,42 +1,97 @@
 package com.zhanglv.expense.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.dp
 
-// 主色沿用现有图标与 QML 配色：稳重蓝绿
-private val BrandTeal = Color(0xFF2E7D6B)
-private val BrandTealLight = Color(0xFF7FD1BE)
-private val BrandTealDark = Color(0xFF005043)
-
-private val LightColors = lightColorScheme(
-    primary = BrandTeal,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFB2DFD3),
-    onPrimaryContainer = BrandTealDark,
-    secondary = Color(0xFF4E9A88),
-    onSecondary = Color.White
-)
-
-private val DarkColors = darkColorScheme(
-    primary = BrandTealLight,
-    onPrimary = BrandTealDark,
-    primaryContainer = BrandTealDark,
-    onPrimaryContainer = Color(0xFFB2DFD3),
-    secondary = Color(0xFF7FD1BE),
-    onSecondary = BrandTealDark
-)
+val LocalAppThemeStyle = staticCompositionLocalOf { AppThemeStyle.DEFAULT }
 
 @Composable
 fun ZhangLvTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    style: AppThemeStyle = AppThemeStyle.DEFAULT,
     content: @Composable () -> Unit
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
-        content = content
-    )
+    val colors = remember(style) {
+        val base = if (style.dark) darkColorScheme() else lightColorScheme()
+        val variant = lerp(style.surface, style.text, 0.08f)
+        val selected = lerp(style.surface, style.selection, 0.17f)
+        val error = if (style.dark) Color(0xFFFFB4A7) else Color(0xFF8F302B)
+        base.copy(
+            primary = style.accent,
+            onPrimary = style.onAccent,
+            primaryContainer = selected,
+            onPrimaryContainer = style.text,
+            secondary = style.selection,
+            onSecondary = style.onAccent,
+            secondaryContainer = selected,
+            onSecondaryContainer = style.text,
+            tertiary = style.selection,
+            onTertiary = style.onAccent,
+            tertiaryContainer = selected,
+            onTertiaryContainer = style.text,
+            background = style.background,
+            onBackground = style.text,
+            surface = style.surface,
+            onSurface = style.text,
+            surfaceVariant = variant,
+            onSurfaceVariant = style.mutedText,
+            surfaceTint = style.accent,
+            surfaceContainer = style.surface,
+            surfaceContainerLow = style.background,
+            surfaceContainerHigh = variant,
+            surfaceContainerHighest = variant,
+            inverseSurface = style.text,
+            inverseOnSurface = style.background,
+            inversePrimary = style.background,
+            outline = style.outline,
+            outlineVariant = style.outline.copy(alpha = 0.55f),
+            error = error,
+            onError = if (style.dark) Color(0xFF27120D) else Color.White,
+            errorContainer = lerp(style.surface, error, 0.16f),
+            onErrorContainer = style.text
+        )
+    }
+    val shapes = remember(style) {
+        when (style) {
+            AppThemeStyle.ARKNIGHTS -> Shapes(
+                small = CutCornerShape(topEnd = 6.dp),
+                medium = CutCornerShape(topEnd = 9.dp),
+                large = CutCornerShape(topEnd = 12.dp)
+            )
+            AppThemeStyle.ZENLESS -> Shapes(
+                small = CutCornerShape(topEnd = 7.dp, bottomStart = 7.dp),
+                medium = CutCornerShape(topEnd = 11.dp, bottomStart = 11.dp),
+                large = CutCornerShape(topEnd = 16.dp, bottomStart = 16.dp)
+            )
+            AppThemeStyle.STAR_RAIL -> Shapes(
+                small = RoundedCornerShape(10.dp),
+                medium = RoundedCornerShape(14.dp),
+                large = RoundedCornerShape(22.dp)
+            )
+            AppThemeStyle.WUTHERING -> Shapes(
+                small = RoundedCornerShape(6.dp),
+                medium = RoundedCornerShape(9.dp),
+                large = RoundedCornerShape(13.dp)
+            )
+            AppThemeStyle.GENSHIN -> Shapes(
+                small = RoundedCornerShape(8.dp),
+                medium = RoundedCornerShape(12.dp),
+                large = RoundedCornerShape(16.dp)
+            )
+        }
+    }
+
+    CompositionLocalProvider(LocalAppThemeStyle provides style) {
+        MaterialTheme(colorScheme = colors, shapes = shapes, content = content)
+    }
 }

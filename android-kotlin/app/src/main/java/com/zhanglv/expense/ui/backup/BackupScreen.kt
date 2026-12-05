@@ -7,11 +7,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,19 +29,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zhanglv.expense.data.LedgerRepository
 import com.zhanglv.expense.domain.BackupCodec
-import com.zhanglv.expense.ui.theme.LocalThemePalette
-import com.zhanglv.expense.ui.theme.components.AppScaffold
-import com.zhanglv.expense.ui.theme.components.PrimaryButton
-import com.zhanglv.expense.ui.theme.components.SurfaceCard
-import com.zhanglv.expense.ui.theme.components.ThemeAlertDialog
+import com.zhanglv.expense.ui.theme.LedgerButton
+import com.zhanglv.expense.ui.theme.LedgerDialog
+import com.zhanglv.expense.ui.theme.LedgerPanel
+import com.zhanglv.expense.ui.theme.LedgerSectionLabel
+import com.zhanglv.expense.ui.theme.LedgerTopBar
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BackupScreen(
     repository: LedgerRepository,
@@ -47,7 +53,6 @@ fun BackupScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val palette = LocalThemePalette.current
 
     LaunchedEffect(state.message) {
         state.message?.let {
@@ -103,24 +108,25 @@ fun BackupScreen(
         }
     }
 
-    AppScaffold(
-        title = "备份与恢复",
-        onBack = onBack,
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            LedgerTopBar(
+                title = "备份与恢复",
+                onBack = onBack
+            )
+        }
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (state.busy) {
-                LinearProgressIndicator(
-                    color = palette.primary,
-                    trackColor = palette.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
 
             BackupActionCard(
@@ -148,32 +154,30 @@ fun BackupScreen(
             Text(
                 text = "提示：恢复前建议先导出当前备份。",
                 style = MaterialTheme.typography.labelSmall,
-                color = palette.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
 
     val pending = state.pending
     if (pending != null) {
-        ThemeAlertDialog(
+        LedgerDialog(
+            onDismissRequest = viewModel::cancelImport,
             title = if (state.pendingLegacy) "恢复旧版备份？" else "恢复备份？",
-            text = state.pendingSummary,
-            confirmLabel = "继续恢复",
-            onConfirm = viewModel::confirmImport,
-            onDismiss = viewModel::cancelImport,
-            extra = {
-                if (state.pendingLegacy) {
-                    Text(
-                        text = "检测到旧版（Qt）备份，将按分类名称重建分类。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.onSurfaceVariant
-                    )
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(state.pendingSummary)
+                    if (state.pendingLegacy) {
+                        Text("检测到旧版（Qt）备份，将按分类名称重建分类。")
+                    }
+                    Text("恢复将覆盖当前全部数据，且不可撤销。")
                 }
-                Text(
-                    text = "恢复将覆盖当前全部数据，且不可撤销。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.error
-                )
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::confirmImport) { Text("继续恢复") }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::cancelImport) { Text("取消") }
             }
         )
     }
@@ -187,20 +191,22 @@ private fun BackupActionCard(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    val palette = LocalThemePalette.current
-    SurfaceCard(modifier = Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = palette.onSurface
-            )
+    LedgerPanel(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            LedgerSectionLabel(title)
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodySmall,
-                color = palette.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            PrimaryButton(text = buttonText, onClick = onClick, enabled = enabled)
+            LedgerButton(onClick = onClick, enabled = enabled) {
+                Text(buttonText)
+            }
         }
     }
 }

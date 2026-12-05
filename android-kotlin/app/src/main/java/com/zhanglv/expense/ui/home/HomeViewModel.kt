@@ -37,7 +37,6 @@ data class HomeUiState(
     val month: Int = LocalDate.now().monthValue,
     val incomeText: String = "0.00",
     val expenseText: String = "0.00",
-    /** 本月净额（收入 − 支出），可为负。 */
     val balanceText: String = "0.00",
     val count: Int = 0,
     val days: List<DayGroup> = emptyList(),

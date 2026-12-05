@@ -8,11 +8,16 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -28,29 +33,32 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zhanglv.expense.data.LedgerRepository
 import com.zhanglv.expense.domain.CategoryStat
 import com.zhanglv.expense.domain.CsvExporter
 import com.zhanglv.expense.domain.TxType
-import com.zhanglv.expense.ui.theme.LocalThemePalette
-import com.zhanglv.expense.ui.theme.components.AmountText
-import com.zhanglv.expense.ui.theme.components.AppScaffold
-import com.zhanglv.expense.ui.theme.components.EmptyState
-import com.zhanglv.expense.ui.theme.components.HeaderAction
-import com.zhanglv.expense.ui.theme.components.MetricCard
-import com.zhanglv.expense.ui.theme.components.SurfaceCard
-import com.zhanglv.expense.ui.theme.components.ThemeAlertDialog
-import com.zhanglv.expense.ui.theme.components.ThemeChip
-import com.zhanglv.expense.ui.theme.components.ThemeProgressBar
-import com.zhanglv.expense.ui.theme.components.ThemeTextField
+import com.zhanglv.expense.ui.home.ZzzCategoryBadge
+import com.zhanglv.expense.ui.theme.LedgerButton
+import com.zhanglv.expense.ui.theme.LedgerChip
+import com.zhanglv.expense.ui.theme.LedgerDialog
+import com.zhanglv.expense.ui.theme.LedgerOutlineButton
+import com.zhanglv.expense.ui.theme.LedgerPanel
+import com.zhanglv.expense.ui.theme.LedgerSectionLabel
+import com.zhanglv.expense.ui.theme.LedgerTextField
+import com.zhanglv.expense.ui.theme.LedgerTopBar
+import com.zhanglv.expense.ui.theme.ZzzDisplayStyle
+import com.zhanglv.expense.ui.theme.isZzzTheme
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatsScreen(
     repository: LedgerRepository,
@@ -66,7 +74,6 @@ fun StatsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showBudgetDialog by remember { mutableStateOf(false) }
     var budgetInput by remember { mutableStateOf("") }
-    val palette = LocalThemePalette.current
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -99,32 +106,36 @@ fun StatsScreen(
         }
     }
 
-    AppScaffold(
-        title = "统计",
-        onBack = onBack,
+    Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        actions = {
-            HeaderAction(text = "图表") { onOpenCharts() }
-            HeaderAction(text = "导出") {
-                exportLauncher.launch(
-                    String.format(Locale.US, "zhanglv-%d-%02d.csv", year, month)
-                )
-            }
+        topBar = {
+            LedgerTopBar(
+                title = "统计",
+                onBack = onBack,
+                actions = {
+                    TextButton(onClick = onOpenCharts) { Text("图表") }
+                    TextButton(
+                        onClick = {
+                            exportLauncher.launch(
+                                String.format(Locale.US, "zhanglv-%d-%02d.csv", year, month)
+                            )
+                        }
+                    ) { Text("导出") }
+                }
+            )
         }
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(bottom = 24.dp)
         ) {
             item {
                 Text(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     text = "${state.year}年${state.month}月",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = palette.onSurface
+                    style = MaterialTheme.typography.titleMedium
                 )
             }
             item {
@@ -132,28 +143,20 @@ fun StatsScreen(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    ThemeChip(
-                        text = "支出",
+                    LedgerChip(
                         selected = state.type == TxType.EXPENSE,
-                        onClick = { viewModel.setType(TxType.EXPENSE) }
+                        onClick = { viewModel.setType(TxType.EXPENSE) },
+                        label = { Text("支出") }
                     )
-                    ThemeChip(
-                        text = "收入",
+                    LedgerChip(
                         selected = state.type == TxType.INCOME,
-                        onClick = { viewModel.setType(TxType.INCOME) }
+                        onClick = { viewModel.setType(TxType.INCOME) },
+                        label = { Text("收入") }
                     )
                 }
             }
             item {
-                MetricCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    label = if (state.type == TxType.EXPENSE) "本月支出" else "本月收入",
-                    value = state.totalText,
-                    valueColor = if (state.type == TxType.EXPENSE) palette.error else palette.primary,
-                    footnote = "共 ${state.totalCount} 笔"
-                )
+                TotalCard(state = state)
             }
             item {
                 BudgetCard(
@@ -166,67 +169,111 @@ fun StatsScreen(
                 )
             }
             item {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    MetricCard(
-                        modifier = Modifier.weight(1f),
-                        label = "本月结余",
-                        value = state.balanceText
-                    )
-                    MetricCard(
-                        modifier = Modifier.weight(1f),
-                        label = "日均支出",
-                        value = state.dailyAverageText
-                    )
-                }
+                BalanceRow(balanceText = state.balanceText, dailyAverageText = state.dailyAverageText)
             }
             if (state.error != null) {
                 item {
                     Text(
-                        modifier = Modifier.padding(horizontal = 16.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                         text = state.error.orEmpty(),
-                        color = palette.error,
+                        color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
             if (state.items.isEmpty()) {
                 item {
-                    EmptyState(
-                        text = if (state.type == TxType.EXPENSE) "本月暂无支出记录" else "本月暂无收入记录"
+                    Text(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        text = if (state.type == TxType.EXPENSE) "本月暂无支出记录" else "本月暂无收入记录",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
                     )
                 }
             } else {
                 items(state.items, key = { it.name }) { stat ->
                     CategoryStatRow(stat = stat, expense = state.type == TxType.EXPENSE)
-                    HorizontalDivider(color = palette.outlineVariant)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
         }
     }
 
     if (showBudgetDialog) {
-        ThemeAlertDialog(
+        LedgerDialog(
+            onDismissRequest = { showBudgetDialog = false },
             title = if (state.budgetSet) "修改本月预算" else "设置本月预算",
-            text = "留空并保存可清除预算。",
-            confirmLabel = "保存",
-            onConfirm = {
-                showBudgetDialog = false
-                viewModel.setBudget(budgetInput)
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LedgerTextField(
+                        value = budgetInput,
+                        onValueChange = { budgetInput = it },
+                        label = "预算金额（元）",
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    )
+                    Text(
+                        text = "留空并保存可清除预算",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             },
-            onDismiss = { showBudgetDialog = false },
-            extra = {
-                ThemeTextField(
-                    value = budgetInput,
-                    onValueChange = { budgetInput = it },
-                    label = "预算金额（元）",
-                    modifier = Modifier.fillMaxWidth(),
-                    keyboardType = KeyboardType.Decimal
-                )
+            confirmButton = {
+                LedgerButton(
+                    onClick = {
+                        showBudgetDialog = false
+                        viewModel.setBudget(budgetInput)
+                    }
+                ) { Text("保存") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBudgetDialog = false }) { Text("取消") }
             }
         )
+    }
+}
+
+@Composable
+private fun TotalCard(state: StatsUiState) {
+    LedgerPanel(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            LedgerSectionLabel(
+                text = if (state.type == TxType.EXPENSE) "本月支出" else "本月收入",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = state.totalText,
+                style = if (isZzzTheme) {
+                    ZzzDisplayStyle.copy(fontSize = 34.sp)
+                } else {
+                    MaterialTheme.typography.titleLarge
+                },
+                color = if (state.type == TxType.EXPENSE) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.primary
+                }
+            )
+            Text(
+                text = "共 ${state.totalCount} 笔",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
@@ -236,50 +283,64 @@ private fun BudgetCard(
     onEdit: () -> Unit,
     onClear: () -> Unit
 ) {
-    val palette = LocalThemePalette.current
-    SurfaceCard(
+    LedgerPanel(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = if (state.type == TxType.EXPENSE) "本月支出预算" else "本月收入目标",
+                LedgerSectionLabel(
                     modifier = Modifier.weight(1f),
+                    text = if (state.type == TxType.EXPENSE) "本月支出预算" else "本月收入目标",
                     style = MaterialTheme.typography.labelMedium,
-                    color = palette.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                AmountText(
+                Text(
                     text = if (state.budgetSet) state.budgetText else "未设置",
-                    color = if (state.budgetOver) palette.error else palette.onSurface
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (state.budgetOver) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
                 )
             }
             if (state.budgetSet) {
-                ThemeProgressBar(
-                    progress = state.budgetPercent.coerceAtMost(100) / 100f,
-                    color = if (state.budgetOver) palette.error else palette.primary
+                val progress = (if (state.budgetPercent > 100) 100 else state.budgetPercent) / 100f
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp),
+                    color = if (state.budgetOver) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    }
                 )
             }
             Text(
                 text = state.budgetHint,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (state.budgetOver) palette.error else palette.onSurfaceVariant
+                color = if (state.budgetOver) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onEdit) {
-                    Text(
-                        text = if (state.budgetSet) "修改预算" else "设置预算",
-                        color = palette.primary
-                    )
-                }
+                LedgerOutlineButton(onClick = onEdit) { Text(if (state.budgetSet) "修改预算" else "设置预算") }
                 if (state.budgetSet) {
-                    TextButton(onClick = onClear) {
-                        Text(text = "清除预算", color = palette.onSurfaceVariant)
-                    }
+                    TextButton(onClick = onClear) { Text("清除预算") }
                 }
             }
         }
@@ -287,37 +348,83 @@ private fun BudgetCard(
 }
 
 @Composable
+private fun BalanceRow(balanceText: String, dailyAverageText: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        SmallMetricCard(
+            modifier = Modifier.weight(1f),
+            label = "本月结余",
+            value = balanceText
+        )
+        SmallMetricCard(
+            modifier = Modifier.weight(1f),
+            label = "日均支出",
+            value = dailyAverageText
+        )
+    }
+}
+
+@Composable
+private fun SmallMetricCard(modifier: Modifier = Modifier, label: String, value: String) {
+    LedgerPanel(modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium
+            )
+        }
+    }
+}
+
+@Composable
 private fun CategoryStatRow(stat: CategoryStat, expense: Boolean) {
-    val palette = LocalThemePalette.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (isZzzTheme) 10.dp else 0.dp)
         ) {
+            if (isZzzTheme) ZzzCategoryBadge(stat.name, !expense)
             Text(
-                text = stat.name,
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyLarge,
-                color = palette.onSurface
+                text = stat.name,
+                style = MaterialTheme.typography.bodyLarge
             )
-            AmountText(
+            Text(
                 text = stat.amountText,
-                color = if (expense) palette.error else palette.primary
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (expense) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
             )
         }
-        ThemeProgressBar(
-            progress = stat.percent / 100f,
-            color = if (expense) palette.error else palette.primary
+        LinearProgressIndicator(
+            progress = { stat.percent / 100f },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(4.dp)
         )
         Text(
             text = "占比 ${stat.percent}% · ${stat.count} 笔",
             style = MaterialTheme.typography.labelSmall,
-            color = palette.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

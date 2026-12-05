@@ -25,8 +25,8 @@ android {
         applicationId = "com.zhanglv.expense"
         minSdk = 26
         targetSdk = 34
-        versionCode = 19
-        versionName = "1.5.0"
+        versionCode = 22
+        versionName = "1.6.2"
     }
 
     signingConfigs {

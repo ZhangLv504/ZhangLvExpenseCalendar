@@ -2,22 +2,26 @@ package com.zhanglv.expense.ui.category
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,13 +35,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zhanglv.expense.data.LedgerRepository
 import com.zhanglv.expense.domain.CategoryRecord
 import com.zhanglv.expense.domain.TxType
-import com.zhanglv.expense.ui.theme.LocalThemePalette
-import com.zhanglv.expense.ui.theme.components.AppScaffold
-import com.zhanglv.expense.ui.theme.components.PrimaryButton
-import com.zhanglv.expense.ui.theme.components.ThemeAlertDialog
-import com.zhanglv.expense.ui.theme.components.ThemeChip
-import com.zhanglv.expense.ui.theme.components.ThemeTextField
+import com.zhanglv.expense.ui.home.ZzzCategoryBadge
+import com.zhanglv.expense.ui.theme.LedgerButton
+import com.zhanglv.expense.ui.theme.LedgerChip
+import com.zhanglv.expense.ui.theme.LedgerDialog
+import com.zhanglv.expense.ui.theme.LedgerTextField
+import com.zhanglv.expense.ui.theme.LedgerTopBar
+import com.zhanglv.expense.ui.theme.ZzzPanelInk
+import com.zhanglv.expense.ui.theme.isZzzTheme
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CategoryScreen(
     repository: LedgerRepository,
@@ -47,26 +54,26 @@ fun CategoryScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showAddDialog by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<CategoryRecord?>(null) }
-    val palette = LocalThemePalette.current
 
-    AppScaffold(
-        title = "分类管理",
-        onBack = onBack,
-        bottomBar = {
-            Surface(color = palette.surface) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .imePadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                ) {
-                    PrimaryButton(
-                        text = "新增分类",
-                        onClick = { showAddDialog = true },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+    Scaffold(
+        topBar = {
+            LedgerTopBar(
+                title = "分类管理",
+                onBack = onBack
+            )
+        },
+        floatingActionButton = {
+            if (isZzzTheme) {
+                LedgerButton(onClick = { showAddDialog = true }) {
+                    Icon(Icons.Default.Add, contentDescription = null)
+                    Text("新增分类")
                 }
+            } else {
+                ExtendedFloatingActionButton(
+                    onClick = { showAddDialog = true },
+                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    text = { Text("新增分类") }
+                )
             }
         }
     ) { innerPadding ->
@@ -79,15 +86,15 @@ fun CategoryScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                ThemeChip(
-                    text = "支出",
+                LedgerChip(
                     selected = state.type == TxType.EXPENSE,
-                    onClick = { viewModel.setType(TxType.EXPENSE) }
+                    onClick = { viewModel.setType(TxType.EXPENSE) },
+                    label = { Text("支出") }
                 )
-                ThemeChip(
-                    text = "收入",
+                LedgerChip(
                     selected = state.type == TxType.INCOME,
-                    onClick = { viewModel.setType(TxType.INCOME) }
+                    onClick = { viewModel.setType(TxType.INCOME) },
+                    label = { Text("收入") }
                 )
             }
 
@@ -95,18 +102,21 @@ fun CategoryScreen(
                 Text(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                     text = state.error.orEmpty(),
-                    color = palette.error,
+                    color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall
                 )
             }
 
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = if (isZzzTheme) 88.dp else 0.dp)
+            ) {
                 items(state.categories, key = { it.id }) { category ->
                     CategoryRow(
                         category = category,
                         onDelete = { pendingDelete = category }
                     )
-                    HorizontalDivider(color = palette.outlineVariant)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
         }
@@ -114,72 +124,89 @@ fun CategoryScreen(
 
     if (showAddDialog) {
         var name by remember { mutableStateOf("") }
-        ThemeAlertDialog(
+        LedgerDialog(
+            onDismissRequest = { showAddDialog = false },
             title = "新增分类",
-            text = "同类型下分类名称不可重复。",
-            confirmLabel = "新增",
-            onConfirm = {
-                val clean = name.trim()
-                if (clean.isNotEmpty()) {
-                    viewModel.addCategory(clean)
-                }
-                showAddDialog = false
-            },
-            onDismiss = { showAddDialog = false },
-            extra = {
-                ThemeTextField(
+            text = {
+                LedgerTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = "分类名称",
-                    modifier = Modifier.fillMaxWidth()
+                    singleLine = true
                 )
+            },
+            confirmButton = {
+                LedgerButton(
+                    onClick = {
+                        val clean = name.trim()
+                        if (clean.isNotEmpty()) {
+                            viewModel.addCategory(clean)
+                        }
+                        showAddDialog = false
+                    }
+                ) { Text("新增") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddDialog = false }) { Text("取消") }
             }
         )
     }
 
     pendingDelete?.let { category ->
-        ThemeAlertDialog(
+        LedgerDialog(
+            onDismissRequest = { pendingDelete = null },
             title = "删除分类「${category.name}」？",
-            text = "已被账目使用的分类不可删除。",
-            confirmLabel = "删除",
-            confirmColor = palette.error,
-            onConfirm = {
-                viewModel.removeCategory(category)
-                pendingDelete = null
+            text = { Text("已被账目使用的分类不可删除。") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.removeCategory(category)
+                        pendingDelete = null
+                    }
+                ) {
+                    Text("删除", color = MaterialTheme.colorScheme.error)
+                }
             },
-            onDismiss = { pendingDelete = null }
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("取消") }
+            }
         )
     }
 }
 
 @Composable
 private fun CategoryRow(category: CategoryRecord, onDelete: () -> Unit) {
-    val palette = LocalThemePalette.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = if (isZzzTheme) ZzzPanelInk else MaterialTheme.colorScheme.surface
     ) {
-        Text(
-            modifier = Modifier.weight(1f),
-            text = category.name,
-            style = MaterialTheme.typography.bodyLarge,
-            color = palette.onSurface
-        )
-        if (category.builtin) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (isZzzTheme) 10.dp else 0.dp)
+        ) {
+            if (isZzzTheme) ZzzCategoryBadge(category.name, category.type == TxType.INCOME)
             Text(
-                text = "内置",
-                style = MaterialTheme.typography.labelSmall,
-                color = palette.onSurfaceVariant
+                modifier = Modifier.weight(1f),
+                text = category.name,
+                style = MaterialTheme.typography.bodyLarge
             )
-        } else {
-            IconButton(onClick = onDelete) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "删除分类",
-                    tint = palette.onSurfaceVariant
+            if (category.builtin) {
+                Text(
+                    text = "内置",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            } else {
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "删除分类",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }

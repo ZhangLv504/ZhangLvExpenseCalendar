@@ -3,7 +3,10 @@ package com.zhanglv.expense
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -18,6 +21,7 @@ import com.zhanglv.expense.ui.edit.EditScreen
 import com.zhanglv.expense.ui.edit.NEW_RECORD_ID
 import com.zhanglv.expense.ui.home.HomeScreen
 import com.zhanglv.expense.ui.stats.StatsScreen
+import com.zhanglv.expense.ui.theme.AppThemeStyle
 import com.zhanglv.expense.ui.theme.ThemeScreen
 import com.zhanglv.expense.ui.theme.ZhangLvTheme
 
@@ -30,9 +34,9 @@ class MainActivity : ComponentActivity() {
         val settings = container.settings
 
         setContent {
-            // 主题在 NavHost 外层：切换后已入栈页面同步换肤，无需重建 Activity。
-            val style by settings.themeStyle.collectAsStateWithLifecycle()
-            ZhangLvTheme(style = style) {
+            val themeStyle by settings.themeStyle.collectAsStateWithLifecycle()
+            SideEffect { applySystemBarColors(themeStyle) }
+            ZhangLvTheme(themeStyle) {
                 val navController = rememberNavController()
                 NavHost(navController = navController, startDestination = Route.HOME) {
                     composable(Route.HOME) {
@@ -80,7 +84,8 @@ class MainActivity : ComponentActivity() {
                     }
                     composable(Route.THEME) {
                         ThemeScreen(
-                            settings = settings,
+                            current = themeStyle,
+                            onSelect = settings::setThemeStyle,
                             onBack = { navController.popBackStack() }
                         )
                     }
@@ -133,6 +138,16 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun applySystemBarColors(style: AppThemeStyle) {
+        window.statusBarColor = style.background.toArgb()
+        window.navigationBarColor = style.background.toArgb()
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !style.dark
+            isAppearanceLightNavigationBars = !style.dark
         }
     }
 
