@@ -7,22 +7,22 @@
 
 | 项         | 当前值                                                       |
 | ---------- | ------------------------------------------------------------ |
-| 当前里程碑 | **K5 — 已交付**（完整备份/恢复、旧 Qt JSON 备份临时导入，模拟器验收通过） |
-| 当前版本   | `android-kotlin` `1.4.0`（versionCode 18，正式签名包已交付）；Qt 侧 `1.0.6` 存档于 `archive/qt` |
-| 下一步动作 | K0–K5 路线全部完成；用户真机复验后，可在下一版本移除 `LegacyBackupImporter`。真机操作先遵守第 1.1 节安全契约 |
+| 当前里程碑 | **K7 — 已交付**（绝区零风格全页覆盖、主题体系重构与首页改版） |
+| 当前版本   | `android-kotlin` `1.6.2`（versionCode 22，正式签名包已交付）；Qt 侧 `1.0.6` 存档于 `archive/qt` |
+| 下一步动作 | K0–K7 路线全部完成；用户真机复验后，可在下一版本移除 `LegacyBackupImporter`。真机操作先遵守第 1.1 节安全契约 |
 
 ## 1. 环境契约（锁定）
 
 | 项                              | 锁定值                                                       |
 | ------------------------------- | ------------------------------------------------------------ |
-| Qt                              | `6.8.3`（`E:\Software\Qt\6.8.3`）                            |
-| C++ / 构建                      | C++17 / CMake 3.30.5 / Ninja 1.12.1（`E:\Software\Qt\Tools\Ninja\ninja.exe`） |
-| Android SDK / NDK               | `E:\Software\Android\Sdk` / `26.1.10909125`（`ANDROID_PLATFORM=android-26`） |
-| JDK                             | `21.0.12.1`（`D:\AiSoftware\jdk-21.0.12.1`）                 |
+| 技术栈                          | Kotlin 2.0.21 + Jetpack Compose（BOM 2024.12.01）+ Room 2.6.1；单 Activity + Compose Navigation |
+| 构建                            | Gradle（AGP 8.6.0）+ KSP 2.0.21-1.0.28；`:app:assembleRelease` 自动读取 `signing/` 正式签名 |
+| JDK                             | `21.0.12.1`（`D:\AiSoftware\jdk-21.0.12.1`），JVM target 17   |
+| Android SDK                     | `E:\Software\Android\Sdk`（compileSdk 35）                    |
 | minSdk / targetSdk / compileSdk | `26 / 34 / 35`                                               |
 | 包名 / 方向 / 语言              | `com.zhanglv.expense` / 竖屏 / 简体中文                      |
 | 应用名 / 桌面图标               | `张律记账` / 自适应图标（蓝绿底 + 白色 ¥ 硬币，API 26+）     |
-| ABI / 验收设备                  | 交付 `arm64-v8a`；验收 `x86_64`（Android 15 模拟器，`-gpu swiftshader`） |
+| ABI / 验收设备                  | 交付 universal（arm64-v8a / armeabi-v7a / x86 / x86_64）；验收 Android 15 模拟器 x86_64 |
 
 ### 1.1 真机操作安全契约（硬约束）
 
@@ -65,6 +65,8 @@
 | K3     | 月度预算、结余/日均、日历视图                                          | 已交付 |
 | K4     | 三张图表（趋势/每日消费/分类饼）、CSV 导出（SAF）                      | 已交付 |
 | K5     | 完整备份/恢复、**临时性旧 JSON 备份导入器**、签名发布、文档同步         | 已交付 |
+| K6     | 五套主题风格（方舟 / 崩铁 / 绝区零 / 鸣潮 / 原神）可切换与全页改造      | 已交付（1.5.0） |
+| K7     | 绝区零风格全页覆盖、主题体系重构（LedgerControls）、首页改版与系统栏配色 | 已交付（1.6.2） |
 
 #### 新路线设计决策（已锁定）
 
@@ -79,11 +81,13 @@
   - K3 = `1.2.0`（versionCode 16）
   - K4 = `1.3.0`（versionCode 17）
   - K5 = `1.4.0`（versionCode 18）
+  - K6 = `1.5.0`（versionCode 19）
+  - K7 = `1.6.2`（versionCode 22；1.6.0 / 1.6.1 为过程构建，未登记标签）
   - 版本号在 `android-kotlin/app/build.gradle.kts` 的 `versionCode` / `versionName` 修改，构建命令 `gradlew.bat :app:assembleRelease`（签名自动取自 `signing/`）。
 - **仓库分支约定（2026-12-05 起）**：
   - `main`：**已清空**，不再存放任何代码（提交 `b7eb774`）。
   - `archive/qt`：Qt 版完整存档，停在最后一个 Qt 提交 `0a727b1`（1.0.6 / versionCode 14）。
-  - `feat/kotlin-k<N>`：Kotlin 新架构各阶段分支；`feat/kotlin-k2`（1.1.0）、`feat/kotlin-k3`（1.2.0）、`feat/kotlin-k4`（1.3.0）、当前 `feat/kotlin-k5`（1.4.0）。
+  - `feat/kotlin-k<N>`：Kotlin 新架构各阶段分支；`feat/kotlin-k2`（1.1.0）、`feat/kotlin-k3`（1.2.0）、`feat/kotlin-k4`（1.3.0）、`feat/kotlin-k5`（1.4.0）；K6 起改用 `feat/kotlin-theme`（1.5.0 / 1.6.2，当前）。
   - 后续每个 K 阶段从上一阶段分支新建 `feat/kotlin-k<N>`，推该分支，不直接推 `main`。
 
 #### K0 验收（1.1.0 / versionCode 15）
@@ -252,42 +256,96 @@
 - 标签：`v1.4.0`；分支：`feat/kotlin-k5`
 - 冒烟：正式包安装、启动正常；验收后已卸载并关闭模拟器
 
+#### K6 实现（五套主题风格可切换）
+
+- 新增主题层 `ui/theme/`：
+  - `AppThemeStyle`：五套风格枚举（`arknights` / `star_rail` / `zenless` / `wuthering` / `genshin`），默认 `ZENLESS`；每套绑定色板、形状尺寸与字阶。
+  - `ThemePalette`：六个基础角色 + 按下色 + 辅助强调，全部取自各自风格 skill 的色板；其余 Material3 角色按派生规则计算（`surfaceVariant`、`outlineVariant`、`primaryContainer`、`secondary`、容器色族），图表 8 色由主色 ±40° 色相、错误色、辅助色、边界色等派生，不引入风格外的臆造品牌色；明暗由风格自身决定，不跟随系统。
+  - `ThemeMetrics` / `ThemeShapes`：间距基线、控件内边距、按钮高度、形状（单切角 / 胶囊 / 圆角）、卡片圆角与切角、描边粗细、按下压缩比例；`topEndCutShape` 只切右上角，文字基线与热区保持水平。
+  - `ThemeTypography`：标题/正文字族与字重，全部使用系统字体回退（`Serif` / `SansSerif`），不引入字体文件；金额统一等宽（`AmountTextStyle`）。
+  - `ZhangLvTheme(style, decorEnabled)`：把风格映射到 `MaterialTheme` 的 colorScheme / typography / shapes，并通过 CompositionLocal 暴露风格、色板、尺寸与装饰开关。
+- 新增共用组件 `ui/theme/components/`：`AppScaffold`、`HeaderAction`、`PrimaryButton`、`SecondaryButton`、`ThemeChip`（贴纸 / 侧边条+勾 / 短弧节点 / 下划线 / 书签边）、`SurfaceCard`、`MetricCard`、`AmountText`、`DayHeader`、`EmptyState`、`ThemeTextField`、`ThemeAlertDialog`、`ThemeProgressBar`、`themeChartColors()`、`ThemeBackdrop`（格线刻线 / 金色轨道 / 拼贴网点 / 声纹 / 山脊线，仅页头与空态，可通过 `LocalDecorEnabled` 关闭）。
+- 新增 `data/AppSettings`（SharedPreferences `zhanglv_settings` / `theme_style`，对外 `StateFlow<AppThemeStyle>`），挂入 `AppContainer`；`MainActivity` 在 `NavHost` 外层读取风格，切换后已入栈页面同步换肤，不重建 Activity。
+- 新增主题页路由 `theme`（`ThemeScreen`）：首页 ⋮ 菜单顺序改为「主题风格 / 分类管理 / 备份与恢复」；5 个选项带 4 色预览、风格名与关键词、当前项选中标记，点选立即生效并写盘。
+- 7 个页面全部改用共用组件：首页（月份 + 净额 + 收支两卡 + 主操作「记一笔」进页头区）、记一笔/编辑、统计、图表、日历、分类管理、备份与恢复；`HomeUiState` 新增 `balanceText`（本月净额）。
+- 启动窗口底色固定为默认风格背景 `#171519`（`values` 与 `values-night` 一致），避免冷启动白闪。
+- 数据层、金额 `Long`（分）口径、路由参数、SAF 流程、备份格式与 27 项单测均未改动。
+
+#### K6 验收（Android 15 / x86_64 / versionCode 19）
+
+- 构建：`gradlew.bat :app:testDebugUnitTest :app:assembleRelease` 通过；单测 **27 项全过**（未新增用例）。
+- 安装：`scripts/device.sh install` 校验包名 / versionCode 19 / versionName 1.5.0 / ABI x86_64 通过。
+- 默认风格：首次启动即为绝区零（深色、酸绿斜切主按钮、贴纸筛选、网点装饰）。
+- 主题页：5 项齐全，色板预览与选中标记正确；菜单顺序正确。
+- 五套风格切换：绝区零 → 原神 → 明日方舟 → 崩坏：星穹铁道 → 鸣潮 逐一切换即时生效，主按钮形状、筛选表达、分组头、装饰层与配色各不相同且与各自 skill 一致。
+- 记账闭环：键盘弹出状态下直接点「保存」成功入库（餐饮 12.34），首页净额 -12.34、支出 12.34、按天分组头与金额右对齐等宽正常。
+- 页面覆盖：统计（合计 / 预算 / 结余 / 日均 / 分类占比）、图表（三张图取主题色）、日历（网格与格内金额）、分类管理（内置标记 + 底部主按钮）、备份与恢复（两张操作卡）均已截图核对。
+- 持久化：`am force-stop` 后重启，主题保持为最后一次选择（鸣潮）。
+- 修复记录：首轮发现选中芯片下划线撑满整行导致其余芯片被挤出（改为 `IntrinsicSize.Max` 约束并锁定单行）；初版 `IntrinsicSize.Min` 会让中文按单字竖排，已改。
+- 收尾：验收后卸载本应用并关闭模拟器；真机未验证。
+
+#### K6 交付包（1.5.0 / versionCode 19）
+
+- 文件：`dist/zhanglv-expense-1.5.0-universal-release.apk`（7,070,462 字节，含 4 个 ABI）
+- 签名：v2 + v3 通过（v1 关闭），证书 SHA-256 `533e05f4…`，可覆盖 1.4.0
+- SHA-256：`489c35e47de49ccd879490896615ff637d01a0b05fa5d5760c8b8c3b34fed12f`
+- 标签：`v1.5.0`；分支：`feat/kotlin-theme`
+
+#### K7 实现（绝区零风格全页覆盖 + 主题体系重构 + 首页改版）
+
+- 主题体系重构：`AppThemeStyle` 五套风格直接内置完整色板并驱动 `ZhangLvTheme(style)` 映射 Material3 colorScheme 与 Shapes（含切角形状），经 CompositionLocal 下发；删除 K6 的 `ThemePalette` / `ThemeMetrics` / `ThemeShapes` / `ThemeTypography` / `ZhangLvTheme` 与 `ThemeBackdrop` / `ThemeComponents` 旧实现，改用 `LedgerControls` 共享控件库（主/次按钮、卡片、输入、空态等）。
+- 绝区零风格覆盖：记账编辑、分类、备份、日历、统计、图表与主题页统一改用新主题控件与配色（默认绝区零）。
+- 首页改版：新增 `HomeOverview` 概览区与 `ZzzShapes` 绝区零风格锯齿形状；`HomeScreen` 重构、`HomeViewModel` 同步调整。
+- 系统状态栏/导航栏颜色与图标明暗随主题切换（`MainActivity.applySystemBarColors`）。
+- 主题页改为 `current` + `onSelect` 回调；新增两张主题背景图资源（`theme_journal_hills` / `theme_street_print`，`drawable-nodpi`）。
+- 新增 `AppThemeStyleTest` 2 项（缺省/未知 id 回退绝区零、历史主题 id 可解析），单测累计 **29 项**。
+- 版本升至 1.6.2（versionCode 22）；Compose BOM 升至 2024.12.01。数据层与备份格式未改动。
+
+#### K7 验收（Android 15 / x86_64 / versionCode 22）
+
+- 构建：`:app:testDebugUnitTest :app:assembleRelease` 通过；单测 **29 项全过**（含新增 2 项主题映射用例）。
+- 模拟器：页面走查、保存、统计与主题切换检查通过（默认绝区零风格，覆盖记账编辑 / 分类 / 备份 / 日历 / 统计 / 图表 / 主题页）。
+- 签名：正式签名 v2/v3，证书与 1.6.1 一致（SHA-256 `533e05f4…`，可覆盖 1.5.0）。
+- 真机未验证。
+
+#### K7 交付包（1.6.2 / versionCode 22）
+
+- 文件：`dist/zhanglv-expense-1.6.2-universal-release.apk`（universal，含 4 个 ABI）
+- 签名：v2 + v3 通过，证书 SHA-256 `533e05f4…`
+- SHA-256：`36a555d21b42c0b32ca4b30d639adf3ceba3bb1b4a48cfbbc50dc2b7571b5d54`
+- 标签：`v1.6.2`；分支：`feat/kotlin-theme`
+- 备注：1.6.0 / 1.6.1 为过程构建，仅本机 `dist/` 留档，未登记标签。
+
 ## 3. 架构与目录
 
 ```
 ZhangLvExpense/
-├── CMakeLists.txt               # 顶层：Qt6 组件、core 库、App 目标、QML 模块、双 ABI 属性
-├── src/
-│   ├── core/                    # 纯 C++ 核心层（可独立单测，无 QML 依赖）
-│   │   ├── Money.{h,cpp}        # 金额解析/格式化，全链路 int64_t 分，逐字符处理禁用浮点
-│   │   ├── CsvExporter.{h,cpp}  # CSV 生成：UTF-8 BOM、RFC4180 转义、公式注入防护
-│   │   ├── DateTimeUtil.{h,cpp}# "yyyy-MM-dd" 日期解析/格式化（旧时分接口仅兼容历史），毫秒时间戳流转
-│   │   ├── Transaction.{h,cpp}  # 账目模型 + 合法性校验
-│   │   ├── Category.{h,cpp}     # 内置收支分类（首次打开播种进 SQLite）
-│   │   └── Database.{h,cpp}     # SQLite 引擎：建表/增删改查/筛选/月度与分类汇总/预算 CRUD/月度趋势
-│   └── app/
-│       ├── main.cpp             # 入口：QApplication(Basic 样式)、私有目录建库、注册 QML 上下文
-│       ├── AppController.{h,cpp}# QML 桥接：金额元字符串、筛选、分类管理、年月日、统计、SAF 导出、预算
-│       ├── TransactionModel.*   # QAbstractListModel（含 count 属性），供 ListView 绑定
-│       └── qml/Main.qml         # 竖屏 UI：月度导航、汇总、搜索筛选、明细、记一笔/编辑（年月日滚轮选择器）、删除确认、分类管理、分类统计（含预算卡片）、日历视图、导出按钮与轻提示
-├── tests/                       # tst_money / tst_database / tst_datetime / tst_csv（Qt Test）
+├── android-kotlin/              # Kotlin + Jetpack Compose + Room 原生实现（现役）
+│   ├── app/src/main/java/com/zhanglv/expense/
+│   │   ├── MainActivity.kt      # 单 Activity：Compose NavHost、主题注入、系统栏着色
+│   │   ├── AppContainer.kt      # 手写 DI：LedgerDatabase / LedgerRepository / AppSettings
+│   │   ├── data/                # Room 三实体 + 三 DAO、LedgerRepository、AppSettings；legacy/ 为临时旧备份导入器
+│   │   ├── domain/              # Money（Long 分）/ DateUtil（epochDay）/ BackupCodec / CsvExporter 等纯 Kotlin 逻辑
+│   │   └── ui/                  # Compose 页面：home / edit / stats / charts / calendar / category / backup / theme
+│   ├── app/src/test/            # JVM 单测（金额/日期/备份/CSV/主题映射，29 项）
+│   └── app/schemas/             # Room schema 导出（v1）
 ├── scripts/device.sh            # 真机/模拟器安全操作封装（白名单；ui 动作仅限 emulator-*）
-├── android/                     # Android 打包模板（manifest 竖屏、包名、gradle）
 ├── signing/                     # 正式签名密钥库与口令（不入库，见 Doc/RELEASE_SIGNING.md）
+├── Doc/                         # 需求、进度契约、安全契约、签名与迁移说明
 └── dist/                        # 交付 APK（不入库）+ README.md 版本清单
 ```
 
 ### 表结构
 
-`transactions`：id(INTEGER PK AUTOINCREMENT)、type(0支出/1收入)、amount_cents(INTEGER)、category(TEXT)、note(TEXT)、created_ms(INTEGER)，索引 `idx_transactions_created_ms`。金额字段为 64 位整数分，无浮点。
+`transactions`：id、type(0支出/1收入)、amount_cents(INTEGER，单位分)、category_id（外键 → categories.id，`ON DELETE RESTRICT` 实现「被引用不可删」）、note、date_epoch_day（`LocalDate.toEpochDay`）、created_ms；索引 `date_epoch_day`、`category_id`。
 
-`categories`：id(INTEGER PK AUTOINCREMENT)、type(0支出/1收入)、name(TEXT)、builtin(INTEGER，1=内置不可删)，唯一约束 `UNIQUE(type, name)`。首次打开时在空表内播种内置分类；自定义分类不可与同类型重名，被账目引用的分类不可删。
+`categories`：id、type(0支出/1收入)、name、builtin(0/1)、sort_order，唯一约束 `UNIQUE(type, name)`。首次建库播种内置分类；自定义分类不可与同类型重名。
 
-`budgets`：year、month、type(0支出/1收入)、amount_cents(INTEGER，单位分)，主键 `PRIMARY KEY(year, month, type)`。按月+类型 upsert，空金额清除预算；金额运算全部在 C++ 以 int64 分完成，QML 只消费字符串与整数百分比（遵守"不向 QML 暴露浮点金额"红线）。
+`budgets`：year、month、type(0支出/1收入)、amount_cents(INTEGER，单位分)，主键 `(year, month, type)`。金额全链路 `Long`（分），UI 只消费元字符串或整数分，禁止浮点。
 
 ## 4. 验收结果
 
-### 4.0 M5.6 / 1.0.6（当前）
+### 4.0 M5.6 / 1.0.6（历史，Qt 版已冻结）
 
 > 用户反馈：明细按天显示、统计图增加当月每天消费、输入时闪烁。
 
@@ -573,6 +631,8 @@ ZhangLvExpense/
 
 ## 5. 变更日志
 
+- **K7 / 1.6.2（2026-12-05）**：绝区零风格覆盖记账编辑 / 分类 / 备份 / 日历 / 统计 / 图表 / 主题页；主题体系重构（`AppThemeStyle` 五套风格直连 Material3 配色与形状，删除 K6 旧主题层，新增 `LedgerControls` 共享控件库）；首页改版（`HomeOverview` 概览区、`ZzzShapes` 锯齿形状、两张背景图资源）；系统状态栏/导航栏随主题着色；新增 `AppThemeStyleTest` 2 项（累计 29 项全过）；模拟器 x86_64 页面走查/保存/统计/主题切换通过；正式签名包 `dist/zhanglv-expense-1.6.2-universal-release.apk`（versionCode 22，v2/v3）；真机未验证。
+- **K6 / 1.5.0（2026-12-05）**：新增五套可切换主题风格（明日方舟 / 崩坏：星穹铁道 / 绝区零 / 鸣潮 / 原神，默认绝区零），色板、形状、字阶与装饰全部依据各自风格 skill；新增主题层（`AppThemeStyle` / `ThemePalette` / `ThemeMetrics` / `ThemeTypography` / `ZhangLvTheme`）、共用组件层与 `AppSettings`（SharedPreferences 持久化）；首页 ⋮ 新增「主题风格」入口与 `theme` 路由；7 个页面全部改造；单测 27 项全过；模拟器 x86_64 验收通过（5 套风格、7 页覆盖、重启保持、键盘不收起直接保存）；正式签名包 `dist/zhanglv-expense-1.5.0-universal-release.apk`（versionCode 19，v2/v3）；真机未验证。
 - **K5 / 1.4.0（2026-12-05）**：Kotlin 新架构完整备份/恢复（`schema=1` JSON、SAF 导入导出、覆盖前确认与整库事务）；新增临时旧 Qt JSON 备份导入器（按分类名重建、预算兼容）；新增 `BackupCodecTest`/`LegacyBackupImporterTest` 共 10 项单测（累计 27 项全过）；模拟器 x86_64 验证导出、新格式覆盖恢复、旧备份导入与预算恢复；正式签名包 `dist/zhanglv-expense-1.4.0-universal-release.apk`（versionCode 18，v2/v3）已生成并冒烟；真机未验证。
 - **M5.6 / 1.0.6（2026-12-04）**：明细按天分组并显示当天收支汇总；统计页与图表页新增当月每天消费柱状图；搜索输入防抖、去掉输入框焦点动画、记账页背景改不透明以减少闪烁；桌面 5 套件全过，arm64 正式签名包已生成并验证；模拟器完整手势验收未跑完，真机未验证。
 - **M5.5 / 1.0.5（2026-12-03）**：修复软键盘遮挡「保存」按钮导致的"保存失败"（manifest 加 adjustResize；记一笔/编辑页表单改可滚动，错误提示与保存栏固定底部）；保存等主按钮加高至 52dp/16sp；桌面 5 套件全过，模拟器 x86_64 验证键盘不收起直接保存成功，arm64 正式签名包已生成并验证；真机未验证。
