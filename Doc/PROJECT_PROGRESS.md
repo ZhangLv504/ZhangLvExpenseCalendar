@@ -7,9 +7,9 @@
 
 | 项         | 当前值                                                       |
 | ---------- | ------------------------------------------------------------ |
-| 当前里程碑 | **K10 — 已交付**（绝区零组件二轮扩展：邦布图标/REC 胶囊/分段轨道/金属描边） |
-| 当前版本   | `android-kotlin` `1.9.0`（versionCode 25，正式签名包已交付）；Qt 侧 `1.0.6` 存档于 `archive/qt` |
-| 下一步动作 | K0–K10 路线全部完成；待用户真机复验 1.9.0。真机操作先遵守第 1.1 节安全契约 |
+| 当前里程碑 | **K11 — 已交付**（绝区零「虚空猎手」主题深化：首页账本重构、邦布吉祥物、快捷菜单） |
+| 当前版本   | `android-kotlin` `1.10.0`（versionCode 26，正式签名包已交付）；Qt 侧 `1.0.6` 存档于 `archive/qt` |
+| 下一步动作 | K0–K11 路线全部完成；待用户真机复验 1.10.0。真机操作先遵守第 1.1 节安全契约 |
 
 ## 1. 环境契约（锁定）
 
@@ -70,6 +70,7 @@
 | K8     | 移除临时旧版 Qt 备份导入器（`LegacyBackupImporter` 及分支/文案/测试）  | 已交付（1.7.0） |
 | K9     | 绝区零风格 v2 视觉改版（新色板、圆角体系、首页/全页重构）               | 已交付（1.8.0） |
 | K10    | 绝区零组件二轮扩展（邦布图标、REC 胶囊、分段轨道、金属/硬件描边）与全页接入 | 已交付（1.9.0） |
+| K11    | 绝区零「虚空猎手」主题深化（首页账本重构、背景图、邦布吉祥物、快捷菜单） | 已交付（1.10.0） |
 
 #### 新路线设计决策（已锁定）
 
@@ -89,11 +90,12 @@
   - K8 = `1.7.0`（versionCode 23）
   - K9 = `1.8.0`（versionCode 24）
   - K10 = `1.9.0`（versionCode 25）
+  - K11 = `1.10.0`（versionCode 26）
   - 版本号在 `android-kotlin/app/build.gradle.kts` 的 `versionCode` / `versionName` 修改，构建命令 `gradlew.bat :app:assembleRelease`（签名自动取自 `signing/`）。
 - **仓库分支约定（2026-12-05 起）**：
   - `main`：**已清空**，不再存放任何代码（提交 `b7eb774`）。
   - `archive/qt`：Qt 版完整存档，停在最后一个 Qt 提交 `0a727b1`（1.0.6 / versionCode 14）。
-  - `feat/kotlin-k<N>`：Kotlin 新架构各阶段分支；`feat/kotlin-k2`（1.1.0）、`feat/kotlin-k3`（1.2.0）、`feat/kotlin-k4`（1.3.0）、`feat/kotlin-k5`（1.4.0）；K6 起改用 `feat/kotlin-theme`（1.5.0 / 1.6.2 / 1.7.0 / 1.8.0 / 1.9.0，当前）。
+  - `feat/kotlin-k<N>`：Kotlin 新架构各阶段分支；`feat/kotlin-k2`（1.1.0）、`feat/kotlin-k3`（1.2.0）、`feat/kotlin-k4`（1.3.0）、`feat/kotlin-k5`（1.4.0）；K6 起改用 `feat/kotlin-theme`（1.5.0 / 1.6.2 / 1.7.0 / 1.8.0 / 1.9.0 / 1.10.0，当前）。
   - 后续每个 K 阶段从上一阶段分支新建 `feat/kotlin-k<N>`，推该分支，不直接推 `main`。
 
 #### K0 验收（1.1.0 / versionCode 15）
@@ -385,6 +387,28 @@
 - 签名：v2 + v3 通过，证书 SHA-256 `533e05f4…`，可覆盖 1.8.0
 - SHA-256：`4b2e6d5b5db49705fb01fe28163c7a14c91f0bfead3b44b72c50d2f452a1c47e`
 - 标签：`v1.9.0`；分支：`feat/kotlin-theme`
+
+#### K11 实现（绝区零「虚空猎手」主题深化）
+
+- 新增背景图资源 `zzz_void_hunter_sunbringer.png`（`drawable-nodpi`）。
+- 首页重构为「虚空猎手账本」：背景图 `ZzzVoidHunterBackdrop`、账本式页头 `ZzzVoidHunterLedgerHeader`、三点菜单（`ZzzThreeDotMenuButton`）与快捷菜单弹层（`ZzzQuickMenuPopup` / `ZzzMenuActionRow`）、账目行 `RecordRow`。
+- 邦布吉祥物：`ZzzBangbooMascot`（眨眼动画 `rememberZzzBangbooBlink`、耳部/面屏 Canvas 绘制）、`ZzzBangbooSpeechPill` 气泡；`ZzzBangbooIcon` 支持开心/警戒/担忧三态配色。
+- 统计页配合新组件调整。
+- 修复：更新代码在 `LedgerControls` 引用了 `ZzzCyan` 但缺少 import，release 编译失败；已补 `import com.zhanglv.expense.ui.home.ZzzCyan`（仅此一处，逻辑未改）。
+- 数据层、备份格式与 24 项单测均未改动。
+
+#### K11 验收（versionCode 26）
+
+- 构建：`:app:testDebugUnitTest :app:assembleRelease` 通过（首轮 release 因缺 `ZzzCyan` import 失败，补齐后通过）；单测 **24 项全过**。
+- 按用户指示本轮「直接编译并发版」，未跑模拟器走查；正式包签名 v2/v3 校验通过。
+- 真机：未验证。
+
+#### K11 交付包（1.10.0 / versionCode 26）
+
+- 文件：`dist/zhanglv-expense-1.10.0-universal-release.apk`（11,229,654 字节，含 4 个 ABI）
+- 签名：v2 + v3 通过，证书 SHA-256 `533e05f4…`，可覆盖 1.9.0
+- SHA-256：`5f3e480c3fdfb34b64bebeb3a1f30da8935907127d9a7d6112f4cc82f95acd16`
+- 标签：`v1.10.0`；分支：`feat/kotlin-theme`
 
 ## 3. 架构与目录
 
@@ -701,6 +725,7 @@ ZhangLvExpense/
 
 ## 5. 变更日志
 
+- **K11 / 1.10.0（2026-12-06）**：绝区零「虚空猎手」主题深化（背景图、账本式首页、三点菜单与快捷菜单弹层、邦布吉祥物眨眼动画与气泡、三态邦布图标）；统计页配合调整；补 `ZzzCyan` import 修复 release 编译失败；单测 24 项全过；按指示直接编译发版（未跑模拟器走查）；正式签名包 `dist/zhanglv-expense-1.10.0-universal-release.apk`（versionCode 26，v2/v3，可覆盖 1.9.0）；真机未验证。
 - **K10 / 1.9.0（2026-12-05）**：绝区零组件二轮扩展（邦布图标、REC 胶囊、空态、分段轨道、金属/硬件描边、信号橙圆点）并全页接入；单测 24 项全过；按指示直接编译发版（未跑模拟器走查）；正式签名包 `dist/zhanglv-expense-1.9.0-universal-release.apk`（versionCode 25，v2/v3，可覆盖 1.8.0）；真机未验证。
 - **K9 / 1.8.0（2026-12-05）**：绝区零风格 v2 视觉改版（新色板与橙色辅助色、圆角 12/16/22 形状体系、启动背景 `#0C0C0F`）；首页重构（结余卡内嵌月份导航、收支胶囊、搜索入口）与全部页面 v2 化；单测 24 项全过；模拟器 debug 全量走查 + release 冒烟通过；正式签名包 `dist/zhanglv-expense-1.8.0-universal-release.apk`（versionCode 24，v2/v3，可覆盖 1.7.0）；真机未验证。
 - **K8 / 1.7.0（2026-12-05）**：移除临时旧版 Qt 备份导入器（`LegacyBackupImporter` 及 5 项单测、`pendingLegacy` 状态与新旧格式自动识别分支、备份页旧版文案）；旧格式备份导入统一报「备份文件无效：生成器标识不匹配」；单测 24 项全过；模拟器验证新版备份导出/恢复往返与旧格式拒绝；正式签名包 `dist/zhanglv-expense-1.7.0-universal-release.apk`（versionCode 23，v2/v3）；真机未验证。
