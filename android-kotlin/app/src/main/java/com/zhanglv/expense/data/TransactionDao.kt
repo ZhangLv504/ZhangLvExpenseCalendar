@@ -26,6 +26,13 @@ data class CategoryStatRow(
     @ColumnInfo(name = "cnt") val count: Int
 )
 
+/** 区间内按日返回的轻量行，供多月趋势与图表使用。 */
+data class RangeRow(
+    @ColumnInfo(name = "date_epoch_day") val dateEpochDay: Long,
+    @ColumnInfo(name = "type") val type: Int,
+    @ColumnInfo(name = "amount_cents") val amountCents: Long
+)
+
 @Dao
 interface TransactionDao {
 
@@ -75,6 +82,35 @@ interface TransactionDao {
         type: Int,
         keyword: String
     ): Flow<List<TransactionRow>>
+
+    /** 日期区间内的轻量行（仅日期/类型/金额），用于多月趋势聚合。 */
+    @Query(
+        """
+        SELECT date_epoch_day, type, amount_cents
+        FROM transactions
+        WHERE date_epoch_day BETWEEN :startDay AND :endDay
+        """
+    )
+    fun observeRange(startDay: Long, endDay: Long): Flow<List<RangeRow>>
+
+    /** 一次性读取指定区间的账目（含分类名），供 CSV 导出。 */
+    @Query(
+        """
+        SELECT t.id AS id,
+               t.type AS type,
+               t.amount_cents AS amount_cents,
+               t.category_id AS category_id,
+               c.name AS category_name,
+               t.note AS note,
+               t.date_epoch_day AS date_epoch_day,
+               t.created_ms AS created_ms
+        FROM transactions t
+        INNER JOIN categories c ON c.id = t.category_id
+        WHERE t.date_epoch_day BETWEEN :startDay AND :endDay
+        ORDER BY t.date_epoch_day ASC, t.created_ms ASC, t.id ASC
+        """
+    )
+    suspend fun queryRange(startDay: Long, endDay: Long): List<TransactionRow>
 
     /** 指定类型、指定区间的分类汇总，按合计金额降序、分类名升序。 */
     @Query(

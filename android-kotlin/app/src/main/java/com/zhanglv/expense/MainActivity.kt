@@ -10,6 +10,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.zhanglv.expense.ui.calendar.CalendarScreen
 import com.zhanglv.expense.ui.category.CategoryScreen
+import com.zhanglv.expense.ui.charts.ChartsScreen
 import com.zhanglv.expense.ui.edit.EditScreen
 import com.zhanglv.expense.ui.edit.NEW_RECORD_ID
 import com.zhanglv.expense.ui.home.HomeScreen
@@ -72,6 +73,25 @@ class MainActivity : ComponentActivity() {
                             repository = repository,
                             year = entry.arguments?.getInt("year") ?: 0,
                             month = entry.arguments?.getInt("month") ?: 0,
+                            onBack = { navController.popBackStack() },
+                            onOpenCharts = {
+                                val y = entry.arguments?.getInt("year") ?: 0
+                                val m = entry.arguments?.getInt("month") ?: 0
+                                navController.navigate("${Route.CHARTS}/$y/$m")
+                            }
+                        )
+                    }
+                    composable(
+                        route = "${Route.CHARTS}/{year}/{month}",
+                        arguments = listOf(
+                            navArgument("year") { type = NavType.IntType },
+                            navArgument("month") { type = NavType.IntType }
+                        )
+                    ) { entry ->
+                        ChartsScreen(
+                            repository = repository,
+                            year = entry.arguments?.getInt("year") ?: 0,
+                            month = entry.arguments?.getInt("month") ?: 0,
                             onBack = { navController.popBackStack() }
                         )
                     }
@@ -99,6 +119,7 @@ class MainActivity : ComponentActivity() {
         const val EDIT = "edit"
         const val CATEGORIES = "categories"
         const val STATS = "stats"
+        const val CHARTS = "charts"
         const val CALENDAR = "calendar"
     }
 }

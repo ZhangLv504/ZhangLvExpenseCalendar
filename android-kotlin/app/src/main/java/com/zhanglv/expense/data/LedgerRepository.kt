@@ -5,11 +5,13 @@ import com.zhanglv.expense.domain.CategoryRecord
 import com.zhanglv.expense.domain.CategoryStat
 import com.zhanglv.expense.domain.DateUtil
 import com.zhanglv.expense.domain.LedgerException
+import com.zhanglv.expense.domain.MonthPoint
 import com.zhanglv.expense.domain.TransactionRecord
 import com.zhanglv.expense.domain.TxType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
+import java.time.YearMonth
 
 /** 账本数据访问入口：UI 只经由它读写 SQLite。 */
 class LedgerRepository(
@@ -73,6 +75,35 @@ class LedgerRepository(
     }
 
     suspend fun getRecord(id: Long): TransactionRecord? = transactionDao.getById(id)?.toRecord()
+
+    /** 含 endYear-endMonth 在内的近 count 个月收支序列，按时间升序。 */
+    fun observeMonthSeries(endYear: Int, endMonth: Int, count: Int): Flow<List<MonthPoint>> {
+        val end = YearMonth.of(endYear, endMonth)
+        val start = end.minusMonths((count - 1).toLong())
+        val startDay = start.atDay(1).toEpochDay()
+        val endDay = end.atEndOfMonth().toEpochDay()
+        return transactionDao.observeRange(startDay, endDay).map { rows ->
+            val buckets = LinkedHashMap<YearMonth, LongArray>()
+            repeat(count) { index -> buckets[start.plusMonths(index.toLong())] = longArrayOf(0L, 0L) }
+            rows.forEach { row ->
+                val ym = YearMonth.from(LocalDate.ofEpochDay(row.dateEpochDay))
+                val bucket = buckets[ym] ?: return@forEach
+                if (row.type == TxType.INCOME.code) {
+                    bucket[0] += row.amountCents
+                } else {
+                    bucket[1] += row.amountCents
+                }
+            }
+            buckets.map { (ym, sums) -> MonthPoint(ym.year, ym.monthValue, sums[0], sums[1]) }
+        }
+    }
+
+    /** 一次性读取指定年月账目（按时间升序），供 CSV 导出。 */
+    suspend fun queryMonthRecords(year: Int, month: Int): List<TransactionRecord> {
+        val startDay = DateUtil.toEpochDay(DateUtil.monthStart(year, month))
+        val endDay = DateUtil.toEpochDay(DateUtil.monthEnd(year, month))
+        return transactionDao.queryRange(startDay, endDay).map { it.toRecord() }
+    }
 
     /** 新增账目；金额须大于 0，分类须存在且与类型一致。 */
     suspend fun addRecord(
