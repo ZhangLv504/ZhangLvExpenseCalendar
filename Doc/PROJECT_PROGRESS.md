@@ -7,9 +7,9 @@
 
 | 项         | 当前值                                                       |
 | ---------- | ------------------------------------------------------------ |
-| 当前里程碑 | **K9 — 已交付**（绝区零风格 v2 视觉改版） |
-| 当前版本   | `android-kotlin` `1.8.0`（versionCode 24，正式签名包已交付）；Qt 侧 `1.0.6` 存档于 `archive/qt` |
-| 下一步动作 | K0–K9 路线全部完成；待用户真机复验 1.8.0（v2 界面）。真机操作先遵守第 1.1 节安全契约 |
+| 当前里程碑 | **K10 — 已交付**（绝区零组件二轮扩展：邦布图标/REC 胶囊/分段轨道/金属描边） |
+| 当前版本   | `android-kotlin` `1.9.0`（versionCode 25，正式签名包已交付）；Qt 侧 `1.0.6` 存档于 `archive/qt` |
+| 下一步动作 | K0–K10 路线全部完成；待用户真机复验 1.9.0。真机操作先遵守第 1.1 节安全契约 |
 
 ## 1. 环境契约（锁定）
 
@@ -69,6 +69,7 @@
 | K7     | 绝区零风格全页覆盖、主题体系重构（LedgerControls）、首页改版与系统栏配色 | 已交付（1.6.2） |
 | K8     | 移除临时旧版 Qt 备份导入器（`LegacyBackupImporter` 及分支/文案/测试）  | 已交付（1.7.0） |
 | K9     | 绝区零风格 v2 视觉改版（新色板、圆角体系、首页/全页重构）               | 已交付（1.8.0） |
+| K10    | 绝区零组件二轮扩展（邦布图标、REC 胶囊、分段轨道、金属/硬件描边）与全页接入 | 已交付（1.9.0） |
 
 #### 新路线设计决策（已锁定）
 
@@ -87,11 +88,12 @@
   - K7 = `1.6.2`（versionCode 22；1.6.0 / 1.6.1 为过程构建，未登记标签）
   - K8 = `1.7.0`（versionCode 23）
   - K9 = `1.8.0`（versionCode 24）
+  - K10 = `1.9.0`（versionCode 25）
   - 版本号在 `android-kotlin/app/build.gradle.kts` 的 `versionCode` / `versionName` 修改，构建命令 `gradlew.bat :app:assembleRelease`（签名自动取自 `signing/`）。
 - **仓库分支约定（2026-12-05 起）**：
   - `main`：**已清空**，不再存放任何代码（提交 `b7eb774`）。
   - `archive/qt`：Qt 版完整存档，停在最后一个 Qt 提交 `0a727b1`（1.0.6 / versionCode 14）。
-  - `feat/kotlin-k<N>`：Kotlin 新架构各阶段分支；`feat/kotlin-k2`（1.1.0）、`feat/kotlin-k3`（1.2.0）、`feat/kotlin-k4`（1.3.0）、`feat/kotlin-k5`（1.4.0）；K6 起改用 `feat/kotlin-theme`（1.5.0 / 1.6.2 / 1.7.0 / 1.8.0，当前）。
+  - `feat/kotlin-k<N>`：Kotlin 新架构各阶段分支；`feat/kotlin-k2`（1.1.0）、`feat/kotlin-k3`（1.2.0）、`feat/kotlin-k4`（1.3.0）、`feat/kotlin-k5`（1.4.0）；K6 起改用 `feat/kotlin-theme`（1.5.0 / 1.6.2 / 1.7.0 / 1.8.0 / 1.9.0，当前）。
   - 后续每个 K 阶段从上一阶段分支新建 `feat/kotlin-k<N>`，推该分支，不直接推 `main`。
 
 #### K0 验收（1.1.0 / versionCode 15）
@@ -364,6 +366,25 @@
 - 签名：v2 + v3 通过，证书 SHA-256 `533e05f4…`，可覆盖 1.7.0
 - SHA-256：`651b452d06fecff31778e035eb41e93fa81821afbec836414d86a47dbd922fb8`
 - 标签：`v1.8.0`；分支：`feat/kotlin-theme`
+
+#### K10 实现（绝区零组件二轮扩展与全页接入）
+
+- `LedgerControls` 新增：`ZzzBangbooIcon`（邦布图标）、`ZzzRecPill`（REC 胶囊）、`ZzzEmptyState`（空态）、`ZzzSegmentedRail`（分段轨道切换），以及金属/硬件描边（`zzzHardwareBorder` / `ZzzBorderMetal` / `ZzzBorderHard`）与信号橙圆点（`ZzzSignalOrange`）。
+- `ZzzShapes` 扩展硬件风形状；首页、图表、统计、日历、分类管理、记一笔/编辑、备份与恢复、主题风格页全部接入新组件。
+- 数据层、备份格式与 24 项单测均未改动。
+
+#### K10 验收（versionCode 25）
+
+- 构建：`:app:testDebugUnitTest :app:assembleRelease` 通过；单测 **24 项全过**（无领域层改动，用例未调整）。
+- 按用户指示本轮「直接编译并发版」，未跑模拟器走查；正式包签名 v2/v3 校验通过。
+- 真机：未验证（复验时一并确认 v2.1 组件视觉效果）。
+
+#### K10 交付包（1.9.0 / versionCode 25）
+
+- 文件：`dist/zhanglv-expense-1.9.0-universal-release.apk`（10,655,946 字节，含 4 个 ABI）
+- 签名：v2 + v3 通过，证书 SHA-256 `533e05f4…`，可覆盖 1.8.0
+- SHA-256：`4b2e6d5b5db49705fb01fe28163c7a14c91f0bfead3b44b72c50d2f452a1c47e`
+- 标签：`v1.9.0`；分支：`feat/kotlin-theme`
 
 ## 3. 架构与目录
 
@@ -680,6 +701,7 @@ ZhangLvExpense/
 
 ## 5. 变更日志
 
+- **K10 / 1.9.0（2026-12-05）**：绝区零组件二轮扩展（邦布图标、REC 胶囊、空态、分段轨道、金属/硬件描边、信号橙圆点）并全页接入；单测 24 项全过；按指示直接编译发版（未跑模拟器走查）；正式签名包 `dist/zhanglv-expense-1.9.0-universal-release.apk`（versionCode 25，v2/v3，可覆盖 1.8.0）；真机未验证。
 - **K9 / 1.8.0（2026-12-05）**：绝区零风格 v2 视觉改版（新色板与橙色辅助色、圆角 12/16/22 形状体系、启动背景 `#0C0C0F`）；首页重构（结余卡内嵌月份导航、收支胶囊、搜索入口）与全部页面 v2 化；单测 24 项全过；模拟器 debug 全量走查 + release 冒烟通过；正式签名包 `dist/zhanglv-expense-1.8.0-universal-release.apk`（versionCode 24，v2/v3，可覆盖 1.7.0）；真机未验证。
 - **K8 / 1.7.0（2026-12-05）**：移除临时旧版 Qt 备份导入器（`LegacyBackupImporter` 及 5 项单测、`pendingLegacy` 状态与新旧格式自动识别分支、备份页旧版文案）；旧格式备份导入统一报「备份文件无效：生成器标识不匹配」；单测 24 项全过；模拟器验证新版备份导出/恢复往返与旧格式拒绝；正式签名包 `dist/zhanglv-expense-1.7.0-universal-release.apk`（versionCode 23，v2/v3）；真机未验证。
 - **K7 / 1.6.2（2026-12-05）**：绝区零风格覆盖记账编辑 / 分类 / 备份 / 日历 / 统计 / 图表 / 主题页；主题体系重构（`AppThemeStyle` 五套风格直连 Material3 配色与形状，删除 K6 旧主题层，新增 `LedgerControls` 共享控件库）；首页改版（`HomeOverview` 概览区、`ZzzShapes` 锯齿形状、两张背景图资源）；系统状态栏/导航栏随主题着色；新增 `AppThemeStyleTest` 2 项（累计 29 项全过）；模拟器 x86_64 页面走查/保存/统计/主题切换通过；正式签名包 `dist/zhanglv-expense-1.6.2-universal-release.apk`（versionCode 22，v2/v3）；真机未验证。
