@@ -7,9 +7,9 @@
 
 | 项         | 当前值                                                       |
 | ---------- | ------------------------------------------------------------ |
-| 当前里程碑 | **K7 — 已交付**（绝区零风格全页覆盖、主题体系重构与首页改版） |
-| 当前版本   | `android-kotlin` `1.6.2`（versionCode 22，正式签名包已交付）；Qt 侧 `1.0.6` 存档于 `archive/qt` |
-| 下一步动作 | K0–K7 路线全部完成；用户真机复验后，可在下一版本移除 `LegacyBackupImporter`。真机操作先遵守第 1.1 节安全契约 |
+| 当前里程碑 | **K8 — 已交付**（移除旧版 Qt 备份导入器） |
+| 当前版本   | `android-kotlin` `1.7.0`（versionCode 23，正式签名包已交付）；Qt 侧 `1.0.6` 存档于 `archive/qt` |
+| 下一步动作 | K0–K8 路线全部完成；Qt→Kotlin 备份迁移通道已关闭（旧 Qt 备份不再支持导入），待用户真机复验。真机操作先遵守第 1.1 节安全契约 |
 
 ## 1. 环境契约（锁定）
 
@@ -67,6 +67,7 @@
 | K5     | 完整备份/恢复、**临时性旧 JSON 备份导入器**、签名发布、文档同步         | 已交付 |
 | K6     | 五套主题风格（方舟 / 崩铁 / 绝区零 / 鸣潮 / 原神）可切换与全页改造      | 已交付（1.5.0） |
 | K7     | 绝区零风格全页覆盖、主题体系重构（LedgerControls）、首页改版与系统栏配色 | 已交付（1.6.2） |
+| K8     | 移除临时旧版 Qt 备份导入器（`LegacyBackupImporter` 及分支/文案/测试）  | 已交付（1.7.0） |
 
 #### 新路线设计决策（已锁定）
 
@@ -75,7 +76,7 @@
 - 分类改为外键引用（`transactions.category_id` → `categories.id`，`ON DELETE RESTRICT` 实现「被引用不可删」）。
 - 依赖注入使用手写 `AppContainer`（不引入 Hilt）；图表使用 Compose `Canvas` 自绘；单 Activity。
 - **全新账本**：不检测、不读取、不迁移旧 Qt 账本文件；新库文件名 `ledger_v2.db`。
-- 备份格式重新定义为 `schema=1`（全新语义）；旧版 1.0.6 的 JSON 备份由 K5 的**临时导入器**读取，导入完成后可移除（独立单文件、单调用点、不写入新备份格式）。
+- 备份格式重新定义为 `schema=1`（全新语义）；旧版 1.0.6 的 JSON 备份曾由 K5 的**临时导入器**读取，该模块已在 K8 移除（旧 Qt 备份不再支持导入）。
 - **发包策略（2026-12-05 起）**：每个 K 阶段结束递增版本号并出正式签名包，归档 `dist/` + 更新 `dist/README.md` + 打附注标签。
   - K2 = `1.1.0`（versionCode 15，已交付）
   - K3 = `1.2.0`（versionCode 16）
@@ -83,11 +84,12 @@
   - K5 = `1.4.0`（versionCode 18）
   - K6 = `1.5.0`（versionCode 19）
   - K7 = `1.6.2`（versionCode 22；1.6.0 / 1.6.1 为过程构建，未登记标签）
+  - K8 = `1.7.0`（versionCode 23）
   - 版本号在 `android-kotlin/app/build.gradle.kts` 的 `versionCode` / `versionName` 修改，构建命令 `gradlew.bat :app:assembleRelease`（签名自动取自 `signing/`）。
 - **仓库分支约定（2026-12-05 起）**：
   - `main`：**已清空**，不再存放任何代码（提交 `b7eb774`）。
   - `archive/qt`：Qt 版完整存档，停在最后一个 Qt 提交 `0a727b1`（1.0.6 / versionCode 14）。
-  - `feat/kotlin-k<N>`：Kotlin 新架构各阶段分支；`feat/kotlin-k2`（1.1.0）、`feat/kotlin-k3`（1.2.0）、`feat/kotlin-k4`（1.3.0）、`feat/kotlin-k5`（1.4.0）；K6 起改用 `feat/kotlin-theme`（1.5.0 / 1.6.2，当前）。
+  - `feat/kotlin-k<N>`：Kotlin 新架构各阶段分支；`feat/kotlin-k2`（1.1.0）、`feat/kotlin-k3`（1.2.0）、`feat/kotlin-k4`（1.3.0）、`feat/kotlin-k5`（1.4.0）；K6 起改用 `feat/kotlin-theme`（1.5.0 / 1.6.2 / 1.7.0，当前）。
   - 后续每个 K 阶段从上一阶段分支新建 `feat/kotlin-k<N>`，推该分支，不直接推 `main`。
 
 #### K0 验收（1.1.0 / versionCode 15）
@@ -316,6 +318,29 @@
 - 标签：`v1.6.2`；分支：`feat/kotlin-theme`
 - 备注：1.6.0 / 1.6.1 为过程构建，仅本机 `dist/` 留档，未登记标签。
 
+#### K8 实现（移除旧版备份导入器）
+
+- 删除 `data/legacy/LegacyBackupImporter.kt` 及对应 5 项单测（`LegacyBackupImporterTest`）。
+- `BackupViewModel` 移除 `pendingLegacy` 状态与新旧格式自动识别分支，导入统一走 `BackupCodec.parse`。
+- 备份页文案去掉「也支持导入旧版（Qt）备份文件」；恢复确认框去掉旧版专用标题与说明。
+- 旧格式文件导入现在统一报「备份文件无效：生成器标识不匹配」，不会触碰现有数据。
+- 版本升至 1.7.0（versionCode 23）。
+
+#### K8 验收（Android 15 / x86_64 / versionCode 23）
+
+- 构建：`:app:testDebugUnitTest :app:assembleRelease` 通过；单测 **24 项全过**（原 29 项中移除旧导入器 5 项）。
+- 新版备份往返：导出（默认名 `zhanglv-backup-yyyyMMdd-HHmm.json`）→ 提示「备份已导出」；导入同一文件 → 确认框「分类 15 个 · 账目 0 笔 · 预算 0 条」→「已恢复：账目 0 笔、分类 15 个、预算 0 条」。
+- 旧格式备份（Qt 1.0.x JSON）：导入被拒绝，提示「备份文件无效：生成器标识不匹配」，页面与数据无变化。
+- 备份页文案与确认框已更新（无旧版相关条目）。
+- 验收后已 `scripts/device.sh uninstall` 卸载，无残留；真机未验证。
+
+#### K8 交付包（1.7.0 / versionCode 23）
+
+- 文件：`dist/zhanglv-expense-1.7.0-universal-release.apk`（10,623,154 字节，含 4 个 ABI）
+- 签名：v2 + v3 通过，证书 SHA-256 `533e05f4…`，可覆盖 1.6.2
+- SHA-256：`a9fd63504f275a6fe9bff12113ed7f450fb73a7efd16e4df3538b23969f47c94`
+- 标签：`v1.7.0`；分支：`feat/kotlin-theme`
+
 ## 3. 架构与目录
 
 ```
@@ -324,7 +349,7 @@ ZhangLvExpense/
 │   ├── app/src/main/java/com/zhanglv/expense/
 │   │   ├── MainActivity.kt      # 单 Activity：Compose NavHost、主题注入、系统栏着色
 │   │   ├── AppContainer.kt      # 手写 DI：LedgerDatabase / LedgerRepository / AppSettings
-│   │   ├── data/                # Room 三实体 + 三 DAO、LedgerRepository、AppSettings；legacy/ 为临时旧备份导入器
+│   │   ├── data/                # Room 三实体 + 三 DAO、LedgerRepository、AppSettings
 │   │   ├── domain/              # Money（Long 分）/ DateUtil（epochDay）/ BackupCodec / CsvExporter 等纯 Kotlin 逻辑
 │   │   └── ui/                  # Compose 页面：home / edit / stats / charts / calendar / category / backup / theme
 │   ├── app/src/test/            # JVM 单测（金额/日期/备份/CSV/主题映射，29 项）
@@ -631,6 +656,7 @@ ZhangLvExpense/
 
 ## 5. 变更日志
 
+- **K8 / 1.7.0（2026-12-05）**：移除临时旧版 Qt 备份导入器（`LegacyBackupImporter` 及 5 项单测、`pendingLegacy` 状态与新旧格式自动识别分支、备份页旧版文案）；旧格式备份导入统一报「备份文件无效：生成器标识不匹配」；单测 24 项全过；模拟器验证新版备份导出/恢复往返与旧格式拒绝；正式签名包 `dist/zhanglv-expense-1.7.0-universal-release.apk`（versionCode 23，v2/v3）；真机未验证。
 - **K7 / 1.6.2（2026-12-05）**：绝区零风格覆盖记账编辑 / 分类 / 备份 / 日历 / 统计 / 图表 / 主题页；主题体系重构（`AppThemeStyle` 五套风格直连 Material3 配色与形状，删除 K6 旧主题层，新增 `LedgerControls` 共享控件库）；首页改版（`HomeOverview` 概览区、`ZzzShapes` 锯齿形状、两张背景图资源）；系统状态栏/导航栏随主题着色；新增 `AppThemeStyleTest` 2 项（累计 29 项全过）；模拟器 x86_64 页面走查/保存/统计/主题切换通过；正式签名包 `dist/zhanglv-expense-1.6.2-universal-release.apk`（versionCode 22，v2/v3）；真机未验证。
 - **K6 / 1.5.0（2026-12-05）**：新增五套可切换主题风格（明日方舟 / 崩坏：星穹铁道 / 绝区零 / 鸣潮 / 原神，默认绝区零），色板、形状、字阶与装饰全部依据各自风格 skill；新增主题层（`AppThemeStyle` / `ThemePalette` / `ThemeMetrics` / `ThemeTypography` / `ZhangLvTheme`）、共用组件层与 `AppSettings`（SharedPreferences 持久化）；首页 ⋮ 新增「主题风格」入口与 `theme` 路由；7 个页面全部改造；单测 27 项全过；模拟器 x86_64 验收通过（5 套风格、7 页覆盖、重启保持、键盘不收起直接保存）；正式签名包 `dist/zhanglv-expense-1.5.0-universal-release.apk`（versionCode 19，v2/v3）；真机未验证。
 - **K5 / 1.4.0（2026-12-05）**：Kotlin 新架构完整备份/恢复（`schema=1` JSON、SAF 导入导出、覆盖前确认与整库事务）；新增临时旧 Qt JSON 备份导入器（按分类名重建、预算兼容）；新增 `BackupCodecTest`/`LegacyBackupImporterTest` 共 10 项单测（累计 27 项全过）；模拟器 x86_64 验证导出、新格式覆盖恢复、旧备份导入与预算恢复；正式签名包 `dist/zhanglv-expense-1.4.0-universal-release.apk`（versionCode 18，v2/v3）已生成并冒烟；真机未验证。

@@ -143,7 +143,7 @@ fun BackupScreen(
 
             BackupActionCard(
                 title = "从备份恢复",
-                description = "选择本应用导出的 JSON 备份。恢复会覆盖当前全部账目、分类与预算，且不可撤销。也支持导入旧版（Qt）备份文件。",
+                description = "选择本应用导出的 JSON 备份。恢复会覆盖当前全部账目、分类与预算，且不可撤销。",
                 buttonText = "选择备份文件",
                 enabled = !state.busy,
                 onClick = {
@@ -163,13 +163,10 @@ fun BackupScreen(
     if (pending != null) {
         LedgerDialog(
             onDismissRequest = viewModel::cancelImport,
-            title = if (state.pendingLegacy) "恢复旧版备份？" else "恢复备份？",
+            title = "恢复备份？",
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(state.pendingSummary)
-                    if (state.pendingLegacy) {
-                        Text("检测到旧版（Qt）备份，将按分类名称重建分类。")
-                    }
                     Text("恢复将覆盖当前全部数据，且不可撤销。")
                 }
             },

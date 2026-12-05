@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.zhanglv.expense.data.LedgerRepository
-import com.zhanglv.expense.data.legacy.LegacyBackupImporter
 import com.zhanglv.expense.domain.BackupCodec
 import com.zhanglv.expense.domain.BackupData
 import kotlinx.coroutines.CancellationException
@@ -18,8 +17,7 @@ data class BackupUiState(
     val busy: Boolean = false,
     val message: String? = null,
     val pending: BackupData? = null,
-    val pendingSummary: String = "",
-    val pendingLegacy: Boolean = false
+    val pendingSummary: String = ""
 )
 
 class BackupViewModel(private val repository: LedgerRepository) : ViewModel() {
@@ -27,17 +25,15 @@ class BackupViewModel(private val repository: LedgerRepository) : ViewModel() {
     private val _state = MutableStateFlow(BackupUiState())
     val uiState: StateFlow<BackupUiState> = _state.asStateFlow()
 
-    /** 解析备份文本：自动识别新版（generator=kotlin）与临时兼容的旧版 Qt 备份。 */
+    /** 解析本应用导出的备份文本（generator=kotlin 的新格式）。 */
     fun prepareImport(raw: String) {
         viewModelScope.launch {
             _state.update { it.copy(busy = true) }
             try {
-                val legacy = LegacyBackupImporter.isLegacyFormat(raw)
-                val data = if (legacy) LegacyBackupImporter.parse(raw) else BackupCodec.parse(raw)
+                val data = BackupCodec.parse(raw)
                 _state.value = BackupUiState(
                     pending = data,
-                    pendingSummary = "分类 ${data.categories.size} 个 · 账目 ${data.transactions.size} 笔 · 预算 ${data.budgets.size} 条",
-                    pendingLegacy = legacy
+                    pendingSummary = "分类 ${data.categories.size} 个 · 账目 ${data.transactions.size} 笔 · 预算 ${data.budgets.size} 条"
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -48,7 +44,7 @@ class BackupViewModel(private val repository: LedgerRepository) : ViewModel() {
     }
 
     fun cancelImport() {
-        _state.update { it.copy(pending = null, pendingSummary = "", pendingLegacy = false) }
+        _state.update { it.copy(pending = null, pendingSummary = "") }
     }
 
     fun confirmImport() {
