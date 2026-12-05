@@ -37,6 +37,8 @@ data class HomeUiState(
     val month: Int = LocalDate.now().monthValue,
     val incomeText: String = "0.00",
     val expenseText: String = "0.00",
+    /** 本月净额（收入 − 支出），可为负。 */
+    val balanceText: String = "0.00",
     val count: Int = 0,
     val days: List<DayGroup> = emptyList(),
     /** 当月没有任何账目（不受筛选影响）。 */
@@ -142,6 +144,7 @@ class HomeViewModel(private val repository: LedgerRepository) : ViewModel() {
             month = query.ym.monthValue,
             incomeText = Money.format(income),
             expenseText = Money.format(expense),
+            balanceText = Money.format(income - expense),
             count = all.size,
             days = days,
             monthEmpty = all.isEmpty(),

@@ -7,22 +7,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +24,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zhanglv.expense.data.LedgerRepository
 import com.zhanglv.expense.domain.BackupCodec
+import com.zhanglv.expense.ui.theme.LocalThemePalette
+import com.zhanglv.expense.ui.theme.components.AppScaffold
+import com.zhanglv.expense.ui.theme.components.PrimaryButton
+import com.zhanglv.expense.ui.theme.components.SurfaceCard
+import com.zhanglv.expense.ui.theme.components.ThemeAlertDialog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -43,7 +37,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BackupScreen(
     repository: LedgerRepository,
@@ -54,6 +47,7 @@ fun BackupScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val palette = LocalThemePalette.current
 
     LaunchedEffect(state.message) {
         state.message?.let {
@@ -109,18 +103,10 @@ fun BackupScreen(
         }
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = { Text("备份与恢复") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "返回")
-                    }
-                }
-            )
-        }
+    AppScaffold(
+        title = "备份与恢复",
+        onBack = onBack,
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -130,7 +116,11 @@ fun BackupScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (state.busy) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(
+                    color = palette.primary,
+                    trackColor = palette.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             BackupActionCard(
@@ -158,32 +148,32 @@ fun BackupScreen(
             Text(
                 text = "提示：恢复前建议先导出当前备份。",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = palette.onSurfaceVariant
             )
         }
     }
 
     val pending = state.pending
     if (pending != null) {
-        AlertDialog(
-            onDismissRequest = viewModel::cancelImport,
-            title = {
-                Text(if (state.pendingLegacy) "恢复旧版备份？" else "恢复备份？")
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(state.pendingSummary)
-                    if (state.pendingLegacy) {
-                        Text("检测到旧版（Qt）备份，将按分类名称重建分类。")
-                    }
-                    Text("恢复将覆盖当前全部数据，且不可撤销。")
+        ThemeAlertDialog(
+            title = if (state.pendingLegacy) "恢复旧版备份？" else "恢复备份？",
+            text = state.pendingSummary,
+            confirmLabel = "继续恢复",
+            onConfirm = viewModel::confirmImport,
+            onDismiss = viewModel::cancelImport,
+            extra = {
+                if (state.pendingLegacy) {
+                    Text(
+                        text = "检测到旧版（Qt）备份，将按分类名称重建分类。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.onSurfaceVariant
+                    )
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = viewModel::confirmImport) { Text("继续恢复") }
-            },
-            dismissButton = {
-                TextButton(onClick = viewModel::cancelImport) { Text("取消") }
+                Text(
+                    text = "恢复将覆盖当前全部数据，且不可撤销。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.error
+                )
             }
         )
     }
@@ -197,22 +187,20 @@ private fun BackupActionCard(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(text = title, style = MaterialTheme.typography.titleSmall)
+    val palette = LocalThemePalette.current
+    SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = palette.onSurface
+            )
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = palette.onSurfaceVariant
             )
-            Button(onClick = onClick, enabled = enabled) {
-                Text(buttonText)
-            }
+            PrimaryButton(text = buttonText, onClick = onClick, enabled = enabled)
         }
     }
 }

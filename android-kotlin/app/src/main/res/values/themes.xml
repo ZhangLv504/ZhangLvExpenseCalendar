@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.ZhangLv" parent="@android:style/Theme.Material.Light.NoActionBar" />
+    <!-- 明暗由所选主题风格决定（Compose 层），此处仅固定启动窗口底色 -->
+    <style name="Theme.ZhangLv" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
 </resources>

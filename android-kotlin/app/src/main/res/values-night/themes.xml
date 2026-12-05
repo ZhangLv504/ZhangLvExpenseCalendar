@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.ZhangLv" parent="@android:style/Theme.Material.NoActionBar" />
+    <!-- 夜间资源与日间保持一致：主题风格自带完整配色，不跟随系统深浅色 -->
+    <style name="Theme.ZhangLv" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
 </resources>

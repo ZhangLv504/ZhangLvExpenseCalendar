@@ -3,6 +3,8 @@ package com.zhanglv.expense
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -16,16 +18,21 @@ import com.zhanglv.expense.ui.edit.EditScreen
 import com.zhanglv.expense.ui.edit.NEW_RECORD_ID
 import com.zhanglv.expense.ui.home.HomeScreen
 import com.zhanglv.expense.ui.stats.StatsScreen
+import com.zhanglv.expense.ui.theme.ThemeScreen
 import com.zhanglv.expense.ui.theme.ZhangLvTheme
 
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val repository = (application as ZhangLvApp).container.repository
+        val container = (application as ZhangLvApp).container
+        val repository = container.repository
+        val settings = container.settings
 
         setContent {
-            ZhangLvTheme {
+            // 主题在 NavHost 外层：切换后已入栈页面同步换肤，无需重建 Activity。
+            val style by settings.themeStyle.collectAsStateWithLifecycle()
+            ZhangLvTheme(style = style) {
                 val navController = rememberNavController()
                 NavHost(navController = navController, startDestination = Route.HOME) {
                     composable(Route.HOME) {
@@ -39,6 +46,7 @@ class MainActivity : ComponentActivity() {
                             },
                             onManageCategories = { navController.navigate(Route.CATEGORIES) },
                             onOpenBackup = { navController.navigate(Route.BACKUP) },
+                            onOpenTheme = { navController.navigate(Route.THEME) },
                             onOpenCalendar = { year, month ->
                                 navController.navigate("${Route.CALENDAR}/$year/$month")
                             },
@@ -67,6 +75,12 @@ class MainActivity : ComponentActivity() {
                     composable(Route.BACKUP) {
                         BackupScreen(
                             repository = repository,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+                    composable(Route.THEME) {
+                        ThemeScreen(
+                            settings = settings,
                             onBack = { navController.popBackStack() }
                         )
                     }
@@ -127,6 +141,7 @@ class MainActivity : ComponentActivity() {
         const val EDIT = "edit"
         const val CATEGORIES = "categories"
         const val BACKUP = "backup"
+        const val THEME = "theme"
         const val STATS = "stats"
         const val CHARTS = "charts"
         const val CALENDAR = "calendar"

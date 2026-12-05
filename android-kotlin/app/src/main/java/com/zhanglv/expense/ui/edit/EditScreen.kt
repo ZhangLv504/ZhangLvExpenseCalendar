@@ -12,27 +12,16 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,6 +38,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zhanglv.expense.data.LedgerRepository
 import com.zhanglv.expense.domain.DateUtil
 import com.zhanglv.expense.domain.TxType
+import com.zhanglv.expense.ui.theme.LocalThemePalette
+import com.zhanglv.expense.ui.theme.components.AppScaffold
+import com.zhanglv.expense.ui.theme.components.PrimaryButton
+import com.zhanglv.expense.ui.theme.components.SecondaryButton
+import com.zhanglv.expense.ui.theme.components.ThemeAlertDialog
+import com.zhanglv.expense.ui.theme.components.ThemeChip
+import com.zhanglv.expense.ui.theme.components.ThemeTextField
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -66,24 +62,18 @@ fun EditScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showDatePicker by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    val palette = LocalThemePalette.current
 
     LaunchedEffect(state.finished) {
         if (state.finished) onBack()
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(if (state.isEditing) "编辑账目" else "记一笔") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "返回")
-                    }
-                }
-            )
-        },
+    AppScaffold(
+        title = if (state.isEditing) "编辑账目" else "记一笔",
+        onBack = onBack,
         bottomBar = {
-            Surface(tonalElevation = 3.dp) {
+            // 保存栏固定在底部，键盘弹出时仍完整可见可点。
+            Surface(color = palette.surface) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -93,20 +83,19 @@ fun EditScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     if (state.isEditing) {
-                        OutlinedButton(
+                        SecondaryButton(
+                            text = "删除",
                             onClick = { showDeleteConfirm = true },
-                            enabled = !state.saving
-                        ) {
-                            Text("删除", color = MaterialTheme.colorScheme.error)
-                        }
+                            enabled = !state.saving,
+                            textColor = palette.error
+                        )
                     }
-                    Button(
-                        modifier = Modifier.weight(1f),
+                    PrimaryButton(
+                        text = if (state.saving) "保存中…" else "保存",
                         onClick = viewModel::save,
-                        enabled = !state.saving
-                    ) {
-                        Text(if (state.saving) "保存中…" else "保存")
-                    }
+                        enabled = !state.saving,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
@@ -118,7 +107,7 @@ fun EditScreen(
                     .padding(innerPadding),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator()
+                CircularProgressIndicator(color = palette.primary)
             }
         } else {
             Column(
@@ -131,35 +120,34 @@ fun EditScreen(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TxType.entries.forEach { type ->
-                        FilterChip(
+                        ThemeChip(
+                            text = if (type == TxType.EXPENSE) "支出" else "收入",
                             selected = state.type == type,
-                            onClick = { viewModel.setType(type) },
-                            label = { Text(if (type == TxType.EXPENSE) "支出" else "收入") }
+                            onClick = { viewModel.setType(type) }
                         )
                     }
                 }
 
-                OutlinedTextField(
-                    modifier = Modifier.fillMaxWidth(),
+                ThemeTextField(
                     value = state.amountText,
                     onValueChange = viewModel::setAmount,
-                    label = { Text("金额（元）") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    label = "金额（元）",
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardType = KeyboardType.Decimal
                 )
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "分类",
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = palette.onSurfaceVariant
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         state.categories.forEach { category ->
-                            FilterChip(
+                            ThemeChip(
+                                text = category.name,
                                 selected = state.selectedCategoryId == category.id,
-                                onClick = { viewModel.selectCategory(category.id) },
-                                label = { Text(category.name) }
+                                onClick = { viewModel.selectCategory(category.id) }
                             )
                         }
                     }
@@ -169,25 +157,27 @@ fun EditScreen(
                     Text(
                         text = "日期",
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = palette.onSurfaceVariant
                     )
-                    OutlinedButton(onClick = { showDatePicker = true }) {
-                        Text(DateUtil.formatDate(state.date))
-                    }
+                    SecondaryButton(
+                        text = DateUtil.formatDate(state.date),
+                        onClick = { showDatePicker = true }
+                    )
                 }
 
-                OutlinedTextField(
-                    modifier = Modifier.fillMaxWidth(),
+                ThemeTextField(
                     value = state.note,
                     onValueChange = viewModel::setNote,
-                    label = { Text("备注（可选）") },
+                    label = "备注（可选）",
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = false,
                     minLines = 2
                 )
 
                 if (state.error != null) {
                     Text(
                         text = state.error.orEmpty(),
-                        color = MaterialTheme.colorScheme.error,
+                        color = palette.error,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -204,6 +194,7 @@ fun EditScreen(
         )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
+            colors = DatePickerDefaults.colors(containerColor = palette.surface),
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -215,34 +206,32 @@ fun EditScreen(
                         }
                         showDatePicker = false
                     }
-                ) { Text("确定") }
+                ) { Text("确定", color = palette.primary) }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("取消") }
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("取消", color = palette.onSurfaceVariant)
+                }
             }
         ) {
-            DatePicker(state = datePickerState)
+            DatePicker(
+                state = datePickerState,
+                colors = DatePickerDefaults.colors(containerColor = palette.surface)
+            )
         }
     }
 
     if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("删除这笔账目？") },
-            text = { Text("删除后不可恢复。") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteConfirm = false
-                        viewModel.delete()
-                    }
-                ) {
-                    Text("删除", color = MaterialTheme.colorScheme.error)
-                }
+        ThemeAlertDialog(
+            title = "删除这笔账目？",
+            text = "删除后不可恢复。",
+            confirmLabel = "删除",
+            confirmColor = palette.error,
+            onConfirm = {
+                showDeleteConfirm = false
+                viewModel.delete()
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) { Text("取消") }
-            }
+            onDismiss = { showDeleteConfirm = false }
         )
     }
 }

@@ -7,9 +7,9 @@
 
 | 项         | 当前值                                                       |
 | ---------- | ------------------------------------------------------------ |
-| 当前里程碑 | **K5 — 已交付**（完整备份/恢复、旧 Qt JSON 备份临时导入，模拟器验收通过） |
-| 当前版本   | `android-kotlin` `1.4.0`（versionCode 18，正式签名包已交付）；Qt 侧 `1.0.6` 存档于 `archive/qt` |
-| 下一步动作 | K0–K5 路线全部完成；用户真机复验后，可在下一版本移除 `LegacyBackupImporter`。真机操作先遵守第 1.1 节安全契约 |
+| 当前里程碑 | **K6 — 已交付**（五套主题风格可切换，默认绝区零，模拟器验收通过） |
+| 当前版本   | `android-kotlin` `1.5.0`（versionCode 19，正式签名包已交付）；Qt 侧 `1.0.6` 存档于 `archive/qt` |
+| 下一步动作 | K0–K6 路线全部完成；用户真机复验后，可在下一版本移除 `LegacyBackupImporter`。真机操作先遵守第 1.1 节安全契约 |
 
 ## 1. 环境契约（锁定）
 
@@ -65,6 +65,7 @@
 | K3     | 月度预算、结余/日均、日历视图                                          | 已交付 |
 | K4     | 三张图表（趋势/每日消费/分类饼）、CSV 导出（SAF）                      | 已交付 |
 | K5     | 完整备份/恢复、**临时性旧 JSON 备份导入器**、签名发布、文档同步         | 已交付 |
+| K6     | 五套主题风格（方舟 / 崩铁 / 绝区零 / 鸣潮 / 原神）可切换与全页改造      | 已交付 |
 
 #### 新路线设计决策（已锁定）
 
@@ -251,6 +252,41 @@
 - SHA-256：`bc2d35c8234a1821c16661885f04f2ef197af9411c5c74546dd45cc688ec9efc`
 - 标签：`v1.4.0`；分支：`feat/kotlin-k5`
 - 冒烟：正式包安装、启动正常；验收后已卸载并关闭模拟器
+
+#### K6 实现（五套主题风格可切换）
+
+- 新增主题层 `ui/theme/`：
+  - `AppThemeStyle`：五套风格枚举（`arknights` / `star_rail` / `zenless` / `wuthering` / `genshin`），默认 `ZENLESS`；每套绑定色板、形状尺寸与字阶。
+  - `ThemePalette`：六个基础角色 + 按下色 + 辅助强调，全部取自各自风格 skill 的色板；其余 Material3 角色按派生规则计算（`surfaceVariant`、`outlineVariant`、`primaryContainer`、`secondary`、容器色族），图表 8 色由主色 ±40° 色相、错误色、辅助色、边界色等派生，不引入风格外的臆造品牌色；明暗由风格自身决定，不跟随系统。
+  - `ThemeMetrics` / `ThemeShapes`：间距基线、控件内边距、按钮高度、形状（单切角 / 胶囊 / 圆角）、卡片圆角与切角、描边粗细、按下压缩比例；`topEndCutShape` 只切右上角，文字基线与热区保持水平。
+  - `ThemeTypography`：标题/正文字族与字重，全部使用系统字体回退（`Serif` / `SansSerif`），不引入字体文件；金额统一等宽（`AmountTextStyle`）。
+  - `ZhangLvTheme(style, decorEnabled)`：把风格映射到 `MaterialTheme` 的 colorScheme / typography / shapes，并通过 CompositionLocal 暴露风格、色板、尺寸与装饰开关。
+- 新增共用组件 `ui/theme/components/`：`AppScaffold`、`HeaderAction`、`PrimaryButton`、`SecondaryButton`、`ThemeChip`（贴纸 / 侧边条+勾 / 短弧节点 / 下划线 / 书签边）、`SurfaceCard`、`MetricCard`、`AmountText`、`DayHeader`、`EmptyState`、`ThemeTextField`、`ThemeAlertDialog`、`ThemeProgressBar`、`themeChartColors()`、`ThemeBackdrop`（格线刻线 / 金色轨道 / 拼贴网点 / 声纹 / 山脊线，仅页头与空态，可通过 `LocalDecorEnabled` 关闭）。
+- 新增 `data/AppSettings`（SharedPreferences `zhanglv_settings` / `theme_style`，对外 `StateFlow<AppThemeStyle>`），挂入 `AppContainer`；`MainActivity` 在 `NavHost` 外层读取风格，切换后已入栈页面同步换肤，不重建 Activity。
+- 新增主题页路由 `theme`（`ThemeScreen`）：首页 ⋮ 菜单顺序改为「主题风格 / 分类管理 / 备份与恢复」；5 个选项带 4 色预览、风格名与关键词、当前项选中标记，点选立即生效并写盘。
+- 7 个页面全部改用共用组件：首页（月份 + 净额 + 收支两卡 + 主操作「记一笔」进页头区）、记一笔/编辑、统计、图表、日历、分类管理、备份与恢复；`HomeUiState` 新增 `balanceText`（本月净额）。
+- 启动窗口底色固定为默认风格背景 `#171519`（`values` 与 `values-night` 一致），避免冷启动白闪。
+- 数据层、金额 `Long`（分）口径、路由参数、SAF 流程、备份格式与 27 项单测均未改动。
+
+#### K6 验收（Android 15 / x86_64 / versionCode 19）
+
+- 构建：`gradlew.bat :app:testDebugUnitTest :app:assembleRelease` 通过；单测 **27 项全过**（未新增用例）。
+- 安装：`scripts/device.sh install` 校验包名 / versionCode 19 / versionName 1.5.0 / ABI x86_64 通过。
+- 默认风格：首次启动即为绝区零（深色、酸绿斜切主按钮、贴纸筛选、网点装饰）。
+- 主题页：5 项齐全，色板预览与选中标记正确；菜单顺序正确。
+- 五套风格切换：绝区零 → 原神 → 明日方舟 → 崩坏：星穹铁道 → 鸣潮 逐一切换即时生效，主按钮形状、筛选表达、分组头、装饰层与配色各不相同且与各自 skill 一致。
+- 记账闭环：键盘弹出状态下直接点「保存」成功入库（餐饮 12.34），首页净额 -12.34、支出 12.34、按天分组头与金额右对齐等宽正常。
+- 页面覆盖：统计（合计 / 预算 / 结余 / 日均 / 分类占比）、图表（三张图取主题色）、日历（网格与格内金额）、分类管理（内置标记 + 底部主按钮）、备份与恢复（两张操作卡）均已截图核对。
+- 持久化：`am force-stop` 后重启，主题保持为最后一次选择（鸣潮）。
+- 修复记录：首轮发现选中芯片下划线撑满整行导致其余芯片被挤出（改为 `IntrinsicSize.Max` 约束并锁定单行）；初版 `IntrinsicSize.Min` 会让中文按单字竖排，已改。
+- 收尾：验收后卸载本应用并关闭模拟器；真机未验证。
+
+#### K6 交付包（1.5.0 / versionCode 19）
+
+- 文件：`dist/zhanglv-expense-1.5.0-universal-release.apk`（7,070,462 字节，含 4 个 ABI）
+- 签名：v2 + v3 通过（v1 关闭），证书 SHA-256 `533e05f4…`，可覆盖 1.4.0
+- SHA-256：`489c35e47de49ccd879490896615ff637d01a0b05fa5d5760c8b8c3b34fed12f`
+- 标签：`v1.5.0`；分支：`feat/kotlin-theme`
 
 ## 3. 架构与目录
 
@@ -573,6 +609,7 @@ ZhangLvExpense/
 
 ## 5. 变更日志
 
+- **K6 / 1.5.0（2026-12-05）**：新增五套可切换主题风格（明日方舟 / 崩坏：星穹铁道 / 绝区零 / 鸣潮 / 原神，默认绝区零），色板、形状、字阶与装饰全部依据各自风格 skill；新增主题层（`AppThemeStyle` / `ThemePalette` / `ThemeMetrics` / `ThemeTypography` / `ZhangLvTheme`）、共用组件层与 `AppSettings`（SharedPreferences 持久化）；首页 ⋮ 新增「主题风格」入口与 `theme` 路由；7 个页面全部改造；单测 27 项全过；模拟器 x86_64 验收通过（5 套风格、7 页覆盖、重启保持、键盘不收起直接保存）；正式签名包 `dist/zhanglv-expense-1.5.0-universal-release.apk`（versionCode 19，v2/v3）；真机未验证。
 - **K5 / 1.4.0（2026-12-05）**：Kotlin 新架构完整备份/恢复（`schema=1` JSON、SAF 导入导出、覆盖前确认与整库事务）；新增临时旧 Qt JSON 备份导入器（按分类名重建、预算兼容）；新增 `BackupCodecTest`/`LegacyBackupImporterTest` 共 10 项单测（累计 27 项全过）；模拟器 x86_64 验证导出、新格式覆盖恢复、旧备份导入与预算恢复；正式签名包 `dist/zhanglv-expense-1.4.0-universal-release.apk`（versionCode 18，v2/v3）已生成并冒烟；真机未验证。
 - **M5.6 / 1.0.6（2026-12-04）**：明细按天分组并显示当天收支汇总；统计页与图表页新增当月每天消费柱状图；搜索输入防抖、去掉输入框焦点动画、记账页背景改不透明以减少闪烁；桌面 5 套件全过，arm64 正式签名包已生成并验证；模拟器完整手势验收未跑完，真机未验证。
 - **M5.5 / 1.0.5（2026-12-03）**：修复软键盘遮挡「保存」按钮导致的"保存失败"（manifest 加 adjustResize；记一笔/编辑页表单改可滚动，错误提示与保存栏固定底部）；保存等主按钮加高至 52dp/16sp；桌面 5 套件全过，模拟器 x86_64 验证键盘不收起直接保存成功，arm64 正式签名包已生成并验证；真机未验证。
