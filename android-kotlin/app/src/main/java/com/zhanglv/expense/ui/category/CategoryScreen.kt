@@ -42,7 +42,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zhanglv.expense.data.LedgerRepository
 import com.zhanglv.expense.domain.CategoryRecord
 import com.zhanglv.expense.domain.TxType
-import com.zhanglv.expense.ui.home.ZzzBgDeep
 import com.zhanglv.expense.ui.home.ZzzBorderMetal
 import com.zhanglv.expense.ui.home.ZzzBorderMuted
 import com.zhanglv.expense.ui.home.ZzzCategoryBadge
@@ -51,13 +50,14 @@ import com.zhanglv.expense.ui.home.ZzzInkWhite
 import com.zhanglv.expense.ui.home.ZzzRecessed
 import com.zhanglv.expense.ui.home.ZzzSlotShape
 import com.zhanglv.expense.ui.home.ZzzSurface
-import com.zhanglv.expense.ui.home.zzzDotMatrix
+import com.zhanglv.expense.ui.home.zzzWallpaper
 import com.zhanglv.expense.ui.theme.LedgerButton
 import com.zhanglv.expense.ui.theme.LedgerChip
 import com.zhanglv.expense.ui.theme.LedgerDialog
 import com.zhanglv.expense.ui.theme.LedgerTextField
 import com.zhanglv.expense.ui.theme.LedgerTopBar
 import com.zhanglv.expense.ui.theme.ZzzMonoTagStyle
+import com.zhanglv.expense.ui.theme.ZzzSegmentedRail
 import com.zhanglv.expense.ui.theme.isZzzTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -75,6 +75,7 @@ fun CategoryScreen(
         topBar = {
             LedgerTopBar(
                 title = "分类管理",
+                subtitle = "HDD // TAGS",
                 onBack = onBack
             )
         },
@@ -97,23 +98,37 @@ fun CategoryScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (zzz) Modifier.background(ZzzBgDeep).zzzDotMatrix() else Modifier)
+                .then(if (zzz) Modifier.zzzWallpaper() else Modifier)
                 .padding(innerPadding)
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                LedgerChip(
-                    selected = state.type == TxType.EXPENSE,
-                    onClick = { viewModel.setType(TxType.EXPENSE) },
-                    label = { Text("支出") }
+            if (zzz) {
+                ZzzSegmentedRail(
+                    options = listOf(
+                        TxType.EXPENSE to "支出",
+                        TxType.INCOME to "收入"
+                    ),
+                    selected = state.type,
+                    onSelect = viewModel::setType,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
                 )
-                LedgerChip(
-                    selected = state.type == TxType.INCOME,
-                    onClick = { viewModel.setType(TxType.INCOME) },
-                    label = { Text("收入") }
-                )
+            } else {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    LedgerChip(
+                        selected = state.type == TxType.EXPENSE,
+                        onClick = { viewModel.setType(TxType.EXPENSE) },
+                        label = { Text("支出") }
+                    )
+                    LedgerChip(
+                        selected = state.type == TxType.INCOME,
+                        onClick = { viewModel.setType(TxType.INCOME) },
+                        label = { Text("收入") }
+                    )
+                }
             }
 
             if (state.error != null) {
@@ -176,6 +191,7 @@ fun CategoryScreen(
         LedgerDialog(
             onDismissRequest = { pendingDelete = null },
             title = "删除分类「${category.name}」？",
+            destructive = true,
             text = { Text("已被账目使用的分类不可删除。") },
             confirmButton = {
                 TextButton(

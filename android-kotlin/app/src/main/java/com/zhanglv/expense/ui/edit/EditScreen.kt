@@ -1,6 +1,5 @@
 package com.zhanglv.expense.ui.edit
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,9 +39,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zhanglv.expense.data.LedgerRepository
 import com.zhanglv.expense.domain.DateUtil
 import com.zhanglv.expense.domain.TxType
-import com.zhanglv.expense.ui.home.ZzzBgDeep
 import com.zhanglv.expense.ui.home.ZzzPanelShape
-import com.zhanglv.expense.ui.home.zzzDotMatrix
+import com.zhanglv.expense.ui.home.zzzWallpaper
 import com.zhanglv.expense.ui.theme.LedgerActionBar
 import com.zhanglv.expense.ui.theme.LedgerButton
 import com.zhanglv.expense.ui.theme.LedgerChip
@@ -51,6 +49,7 @@ import com.zhanglv.expense.ui.theme.LedgerOutlineButton
 import com.zhanglv.expense.ui.theme.LedgerSectionLabel
 import com.zhanglv.expense.ui.theme.LedgerTextField
 import com.zhanglv.expense.ui.theme.LedgerTopBar
+import com.zhanglv.expense.ui.theme.ZzzSegmentedRail
 import com.zhanglv.expense.ui.theme.isZzzTheme
 import java.time.Instant
 import java.time.ZoneOffset
@@ -78,6 +77,7 @@ fun EditScreen(
         topBar = {
             LedgerTopBar(
                 title = if (state.isEditing) "编辑账目" else "记一笔",
+                subtitle = if (state.isEditing) "HDD // EDIT" else "HDD // NEW",
                 onBack = onBack
             )
         },
@@ -123,19 +123,31 @@ fun EditScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (isZzzTheme) Modifier.background(ZzzBgDeep).zzzDotMatrix() else Modifier)
+                    .then(if (isZzzTheme) Modifier.zzzWallpaper() else Modifier)
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TxType.entries.forEach { type ->
-                        LedgerChip(
-                            selected = state.type == type,
-                            onClick = { viewModel.setType(type) },
-                            label = { Text(if (type == TxType.EXPENSE) "支出" else "收入") }
-                        )
+                if (isZzzTheme) {
+                    ZzzSegmentedRail(
+                        options = listOf(
+                            TxType.EXPENSE to "支出",
+                            TxType.INCOME to "收入"
+                        ),
+                        selected = state.type,
+                        onSelect = viewModel::setType,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TxType.entries.forEach { type ->
+                            LedgerChip(
+                                selected = state.type == type,
+                                onClick = { viewModel.setType(type) },
+                                label = { Text(if (type == TxType.EXPENSE) "支出" else "收入") }
+                            )
+                        }
                     }
                 }
 
@@ -233,6 +245,7 @@ fun EditScreen(
         LedgerDialog(
             onDismissRequest = { showDeleteConfirm = false },
             title = "删除这笔账目？",
+            destructive = true,
             text = { Text("删除后不可恢复。") },
             confirmButton = {
                 TextButton(

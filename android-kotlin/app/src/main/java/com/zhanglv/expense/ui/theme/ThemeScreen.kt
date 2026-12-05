@@ -32,14 +32,21 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zhanglv.expense.ui.home.ZzzAcidGreen
-import com.zhanglv.expense.ui.home.ZzzBgDeep
+import com.zhanglv.expense.ui.home.ZzzAcidGreenStripe
+import com.zhanglv.expense.ui.home.ZzzBorderHard
 import com.zhanglv.expense.ui.home.ZzzBorderMetal
+import com.zhanglv.expense.ui.home.ZzzCrtScreen
 import com.zhanglv.expense.ui.home.ZzzInkMuted
 import com.zhanglv.expense.ui.home.ZzzInkWhite
 import com.zhanglv.expense.ui.home.ZzzPanelShape
+import com.zhanglv.expense.ui.home.ZzzPillShape
 import com.zhanglv.expense.ui.home.ZzzSurface
 import com.zhanglv.expense.ui.home.ZzzTagShape
-import com.zhanglv.expense.ui.home.zzzDotMatrix
+import com.zhanglv.expense.ui.home.rememberZzzStripePhase
+import com.zhanglv.expense.ui.home.zzzDiagonalStripes
+import com.zhanglv.expense.ui.home.zzzHardShadow
+import com.zhanglv.expense.ui.home.zzzHardwareBorder
+import com.zhanglv.expense.ui.home.zzzWallpaper
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,15 +60,17 @@ fun ThemeScreen(
         topBar = {
             LedgerTopBar(
                 title = "主题风格",
+                subtitle = "SYS // THEME",
                 onBack = onBack
             )
         }
     ) { padding ->
         val zzz = isZzzTheme
+        val stripePhase = if (zzz) rememberZzzStripePhase() else 0f
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (zzz) Modifier.background(ZzzBgDeep).zzzDotMatrix() else Modifier)
+                .then(if (zzz) Modifier.zzzWallpaper() else Modifier)
                 .padding(padding)
                 .selectableGroup(),
             contentPadding = PaddingValues(16.dp),
@@ -71,6 +80,7 @@ fun ThemeScreen(
                 ThemeOption(
                     style = style,
                     selected = current == style,
+                    stripePhase = stripePhase,
                     onClick = { onSelect(style) }
                 )
             }
@@ -82,6 +92,7 @@ fun ThemeScreen(
 private fun ThemeOption(
     style: AppThemeStyle,
     selected: Boolean,
+    stripePhase: Float,
     onClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
@@ -96,12 +107,23 @@ private fun ThemeOption(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (zzz && selected) Modifier.zzzHardShadow(shape, 3.dp) else Modifier)
             .clip(shape)
             .background(if (zzz) ZzzSurface else colors.surface)
-            .border(
-                width = if (selected) 2.dp else 1.dp,
-                color = outline,
-                shape = shape
+            .then(
+                if (zzz) {
+                    Modifier.zzzHardwareBorder(
+                        shape = shape,
+                        outerColor = if (selected) ZzzAcidGreen else ZzzBorderHard,
+                        innerColor = if (selected) ZzzAcidGreen.copy(alpha = 0.5f) else ZzzBorderMetal
+                    )
+                } else {
+                    Modifier.border(
+                        width = if (selected) 2.dp else 1.dp,
+                        color = outline,
+                        shape = shape
+                    )
+                }
             )
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .heightIn(min = 76.dp)
@@ -109,6 +131,21 @@ private fun ThemeOption(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (zzz && selected) {
+            Box(
+                modifier = Modifier
+                    .width(5.dp)
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(ZzzAcidGreen)
+                    .zzzDiagonalStripes(
+                        stripeColor = ZzzAcidGreenStripe,
+                        spacing = 8.dp,
+                        strokeWidth = 3.dp,
+                        phase = stripePhase
+                    )
+            )
+        }
         val sampleShape = if (zzz) ZzzTagShape else RoundedCornerShape(6.dp)
         Box(
             modifier = Modifier
@@ -133,12 +170,32 @@ private fun ThemeOption(
                 )
             }
         }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                style.displayName,
-                style = if (zzz) ZzzItalicDisplayStyle.copy(fontSize = 18.sp) else MaterialTheme.typography.titleMedium,
-                color = if (zzz) ZzzInkWhite else colors.onSurface
-            )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    style.displayName,
+                    style = if (zzz) ZzzItalicDisplayStyle.copy(fontSize = 18.sp) else MaterialTheme.typography.titleMedium,
+                    color = if (zzz) ZzzInkWhite else colors.onSurface
+                )
+                if (zzz && selected) {
+                    Box(
+                        modifier = Modifier
+                            .clip(ZzzPillShape)
+                            .background(ZzzCrtScreen)
+                            .border(1.dp, ZzzAcidGreen, ZzzPillShape)
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "ACTIVE",
+                            style = ZzzMonoTagStyle.copy(fontSize = 9.sp),
+                            color = ZzzAcidGreen
+                        )
+                    }
+                }
+            }
             Text(
                 style.description,
                 style = MaterialTheme.typography.bodySmall,

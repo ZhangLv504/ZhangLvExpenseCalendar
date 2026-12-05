@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -62,6 +63,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -82,16 +84,21 @@ import com.zhanglv.expense.data.LedgerRepository
 import com.zhanglv.expense.domain.TransactionRecord
 import com.zhanglv.expense.domain.TxType
 import com.zhanglv.expense.ui.theme.AppThemeStyle
-import com.zhanglv.expense.ui.theme.LedgerChip
 import com.zhanglv.expense.ui.theme.LedgerSectionLabel
 import com.zhanglv.expense.ui.theme.LedgerTextField
 import com.zhanglv.expense.ui.theme.LocalAppThemeStyle
+import com.zhanglv.expense.ui.theme.ZzzBangbooIcon
 import com.zhanglv.expense.ui.theme.ZzzCircleIconButton
 import com.zhanglv.expense.ui.theme.ZzzDisplayStyle
+import com.zhanglv.expense.ui.theme.ZzzEmptyState
+import com.zhanglv.expense.ui.theme.ZzzHeroShadow
 import com.zhanglv.expense.ui.theme.ZzzItalicDisplayStyle
 import com.zhanglv.expense.ui.theme.ZzzMonoTagStyle
 import com.zhanglv.expense.ui.theme.ZzzMonthPill
 import com.zhanglv.expense.ui.theme.ZzzPressButton
+import com.zhanglv.expense.ui.theme.ZzzRecPill
+import com.zhanglv.expense.ui.theme.ZzzSegmentedRail
+import com.zhanglv.expense.ui.theme.ZzzTitleShadow
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -133,7 +140,7 @@ fun HomeScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (zzz) Modifier.background(ZzzBgDeep).zzzDotMatrix() else Modifier)
+                .then(if (zzz) Modifier.zzzWallpaper() else Modifier)
                 .padding(padding)
                 .consumeWindowInsets(padding)
                 .imePadding(),
@@ -142,8 +149,8 @@ fun HomeScreen(
             LazyColumn(
                 state = if (showLedger) ledgerListState else homeListState,
                 modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth().fillMaxHeight(),
-                contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                contentPadding = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (showLedger) {
                     item(key = "ledger-month") {
@@ -203,17 +210,22 @@ fun HomeScreen(
                 }
                 if (state.days.isEmpty()) {
                     item(key = "empty") {
-                        Text(
-                            text = if (state.monthEmpty) {
-                                if (showLedger) "本月暂无账目" else "本月暂无账目，点击「记一笔」开始记录"
-                            } else {
-                                "没有符合条件的账目"
-                            },
-                            modifier = Modifier.fillMaxWidth().padding(24.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
+                        val emptyMsg = if (state.monthEmpty) {
+                            if (showLedger) "本月暂无账目" else "本月暂无账目，点击「记一笔」开始记录"
+                        } else {
+                            "没有符合条件的账目"
+                        }
+                        if (zzz) {
+                            ZzzEmptyState(text = emptyMsg)
+                        } else {
+                            Text(
+                                text = emptyMsg,
+                                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
                 }
                 state.days.forEach { day ->
@@ -238,38 +250,37 @@ private fun HomeHeader(
     var menuExpanded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().background(theme.background)) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (zzz) {
+                        Modifier.zzzDiagonalStripes(
+                            stripeColor = Color.White.copy(alpha = 0.025f),
+                            spacing = 14.dp,
+                            strokeWidth = 5.dp
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (zzz) {
                 Row(
-                    modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Box(
-                        Modifier
-                            .size(10.dp)
-                            .background(ZzzSignalOrange, CircleShape)
-                            .border(2.dp, ZzzBorderHard, CircleShape)
-                    )
+                    ZzzBangbooIcon(modifier = Modifier.size(30.dp))
                     Text(
                         text = stringResource(R.string.app_name),
-                        style = ZzzItalicDisplayStyle.copy(fontSize = 25.sp),
-                        color = ZzzInkWhite
+                        style = ZzzItalicDisplayStyle.copy(fontSize = 24.sp, shadow = ZzzTitleShadow),
+                        color = ZzzInkWhite,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(ZzzAcidGreen)
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = "ZZZ",
-                            style = ZzzMonoTagStyle.copy(fontSize = 10.sp),
-                            color = ZzzBorderHard
-                        )
-                    }
+                    ZzzRecPill(label = "REC", dotColor = ZzzSignalOrange)
                 }
             } else {
                 Text(
@@ -323,7 +334,19 @@ private fun HomeHeader(
                 }
             }
         }
-        if (theme == AppThemeStyle.ARKNIGHTS) {
+        if (zzz) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .background(ZzzBorderMuted)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.width(48.dp).height(2.dp).background(ZzzAcidGreen))
+                    Box(Modifier.width(16.dp).height(2.dp).background(ZzzSignalOrange))
+                }
+            }
+        } else if (theme == AppThemeStyle.ARKNIGHTS) {
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = theme.outline)
         }
     }
@@ -342,7 +365,7 @@ private fun RecordListHeader(
     val theme = LocalAppThemeStyle.current
     val zzz = theme == AppThemeStyle.ZENLESS
     val shape = MaterialTheme.shapes.small
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -412,6 +435,16 @@ private fun RecordListHeader(
                         null
                     }
                 )
+                ZzzSegmentedRail(
+                    options = listOf(
+                        HomeViewModel.TYPE_ALL to "全部",
+                        TxType.EXPENSE.code to "支出",
+                        TxType.INCOME.code to "收入"
+                    ),
+                    selected = filterType,
+                    onSelect = onFilter,
+                    modifier = Modifier.fillMaxWidth()
+                )
             } else {
                 OutlinedTextField(
                     modifier = Modifier.fillMaxWidth(),
@@ -428,20 +461,12 @@ private fun RecordListHeader(
                     shape = shape,
                     singleLine = true
                 )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    HomeViewModel.TYPE_ALL to "全部",
-                    TxType.EXPENSE.code to "支出",
-                    TxType.INCOME.code to "收入"
-                ).forEach { (code, label) ->
-                    if (zzz) {
-                        LedgerChip(
-                            selected = filterType == code,
-                            onClick = { onFilter(code) },
-                            label = { Text(label) }
-                        )
-                    } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        HomeViewModel.TYPE_ALL to "全部",
+                        TxType.EXPENSE.code to "支出",
+                        TxType.INCOME.code to "收入"
+                    ).forEach { (code, label) ->
                         FilterChip(
                             selected = filterType == code,
                             onClick = { onFilter(code) },
@@ -473,8 +498,8 @@ private fun DayHeader(day: DayGroup) {
         if (zzz) {
             Box(
                 Modifier
-                    .width(3.dp)
-                    .height(12.dp)
+                    .width(4.dp)
+                    .height(14.dp)
                     .background(ZzzSignalOrange, RoundedCornerShape(2.dp))
             )
         }
@@ -482,7 +507,7 @@ private fun DayHeader(day: DayGroup) {
             "${day.date.monthValue}月${day.date.dayOfMonth}日 $weekday",
             modifier = Modifier.weight(1f),
             style = if (zzz) {
-                ZzzDisplayStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                ZzzItalicDisplayStyle.copy(fontSize = 13.sp, shadow = ZzzTitleShadow)
             } else {
                 MaterialTheme.typography.labelLarge
             },
@@ -493,7 +518,7 @@ private fun DayHeader(day: DayGroup) {
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.End,
             style = if (zzz) {
-                ZzzMonoTagStyle.copy(fontSize = 12.sp)
+                ZzzMonoTagStyle.copy(fontSize = 11.sp)
             } else {
                 MaterialTheme.typography.labelMedium
             },
@@ -506,19 +531,80 @@ private fun DayHeader(day: DayGroup) {
 private fun RecordRow(record: TransactionRecord, onClick: () -> Unit) {
     val theme = LocalAppThemeStyle.current
     val zzz = theme == AppThemeStyle.ZENLESS
-    val shape = if (zzz) ZzzSlotShape else MaterialTheme.shapes.small
     val income = record.type == TxType.INCOME
+    if (zzz) {
+        val barColor = if (income) ZzzAcidGreen else ZzzSignalOrange
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(ZzzSlotShape)
+                .background(ZzzSurface)
+                .zzzHardwareBorder(
+                    shape = ZzzSlotShape,
+                    outerColor = ZzzBorderHard,
+                    innerColor = ZzzBorderMetal,
+                    outerWidth = 1.5.dp,
+                    innerWidth = 1.dp
+                )
+                .clickable(onClick = onClick)
+                .heightIn(min = 62.dp)
+                .padding(start = 10.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier
+                    .width(4.dp)
+                    .height(34.dp)
+                    .background(barColor, RoundedCornerShape(2.dp))
+            )
+            ZzzCategoryBadge(record.categoryName, income)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    record.categoryName,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+                    color = ZzzInkWhite,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (record.note.isNotBlank()) {
+                    Text(
+                        record.note,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ZzzInkMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .clip(ZzzPillShape)
+                    .background(ZzzCrtScreen)
+                    .border(1.dp, ZzzBorderMuted, ZzzPillShape)
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    record.signedAmountText.asYuan(),
+                    style = ZzzItalicDisplayStyle.copy(fontSize = 15.sp, fontFeatureSettings = "tnum"),
+                    color = if (income) ZzzAcidGreen else ZzzInkWhite,
+                    maxLines = 1
+                )
+            }
+        }
+        return
+    }
+
+    val shape = MaterialTheme.shapes.small
     val timeline = theme == AppThemeStyle.WUTHERING
+    val marker = if (income) theme.selection else theme.mutedText
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (zzz) ZzzSurface else theme.surface)
-            .then(
-                if (zzz) Modifier.border(1.dp, ZzzBorderMuted, shape) else Modifier
-            )
+            .background(theme.surface)
             .clickable(onClick = onClick)
-            .heightIn(min = 58.dp)
+            .heightIn(min = 56.dp)
             .drawBehind {
                 if (timeline) {
                     val x = 9.dp.toPx()
@@ -529,36 +615,25 @@ private fun RecordRow(record: TransactionRecord, onClick: () -> Unit) {
             .padding(
                 start = if (timeline) 20.dp else 12.dp,
                 end = 12.dp,
-                top = 10.dp,
-                bottom = 10.dp
+                top = 9.dp,
+                bottom = 9.dp
             ),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (zzz) {
-            ZzzCategoryBadge(record.categoryName, income)
-        } else {
-            val marker = if (income) theme.selection else theme.mutedText
-            Box(
-                modifier = Modifier.size(32.dp).background(marker.copy(alpha = 0.14f), shape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    if (income) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = null,
-                    modifier = Modifier.size(19.dp),
-                    tint = marker
-                )
-            }
+        Box(
+            modifier = Modifier.size(32.dp).background(marker.copy(alpha = 0.14f), shape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                if (income) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = null,
+                modifier = Modifier.size(19.dp),
+                tint = marker
+            )
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                record.categoryName,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontWeight = if (zzz) FontWeight.Bold else FontWeight.Normal
-                ),
-                color = theme.text
-            )
+            Text(record.categoryName, style = MaterialTheme.typography.bodyLarge, color = theme.text)
             if (record.note.isNotBlank()) {
                 Text(
                     record.note,
@@ -572,16 +647,8 @@ private fun RecordRow(record: TransactionRecord, onClick: () -> Unit) {
         Text(
             record.signedAmountText.asYuan(),
             modifier = Modifier.weight(0.9f),
-            style = MaterialTheme.typography.bodyLarge.copy(
-                fontWeight = FontWeight.Bold,
-                fontFeatureSettings = "tnum"
-            ),
-            color = when {
-                zzz && income -> ZzzAcidGreen
-                zzz -> ZzzInkWhite
-                income -> theme.selection
-                else -> theme.text
-            },
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = if (income) theme.selection else theme.text,
             textAlign = TextAlign.End
         )
     }
@@ -598,8 +665,19 @@ private fun HomeNavigation(
     val theme = LocalAppThemeStyle.current
     val zzz = theme == AppThemeStyle.ZENLESS
     if (zzz) {
+        val dockShape = RoundedCornerShape(24.dp)
         Column(Modifier.fillMaxWidth().background(ZzzBgDeep)) {
-            HorizontalDivider(color = ZzzBorderMetal, thickness = 1.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .background(ZzzBorderMuted)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.width(48.dp).height(2.dp).background(ZzzAcidGreen))
+                    Box(Modifier.width(16.dp).height(2.dp).background(ZzzSignalOrange))
+                }
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -609,9 +687,10 @@ private fun HomeNavigation(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
+                        .zzzHardShadow(dockShape, 3.dp)
+                        .clip(dockShape)
                         .background(ZzzSurface)
-                        .border(1.dp, ZzzBorderMuted, RoundedCornerShape(20.dp))
+                        .zzzHardwareBorder(dockShape)
                         .selectableGroup()
                         .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -688,10 +767,25 @@ private fun LedgerTab(
     val zzz = LocalAppThemeStyle.current == AppThemeStyle.ZENLESS
     val shape = if (zzz) ZzzPillShape else MaterialTheme.shapes.small
     val tint = if (selected) selectedForeground else defaultColor
+    val stripePhase = if (zzz && selected) rememberZzzStripePhase() else 0f
     Column(
         modifier = modifier
             .clip(shape)
-            .background(if (selected) selectedBackground else Color.Transparent, shape)
+            .then(
+                if (zzz && selected) {
+                    Modifier
+                        .background(selectedBackground, shape)
+                        .zzzDiagonalStripes(
+                            stripeColor = ZzzAcidGreenStripe,
+                            spacing = 10.dp,
+                            strokeWidth = 4.dp,
+                            phase = stripePhase
+                        )
+                        .border(1.5.dp, ZzzBorderHard, shape)
+                } else {
+                    Modifier.background(if (selected) selectedBackground else Color.Transparent, shape)
+                }
+            )
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .heightIn(min = if (zzz) 48.dp else 53.dp)
             .padding(vertical = 5.dp),
@@ -743,19 +837,27 @@ private fun ZzzAssetCard(
     val balance = state.balanceText.asYuan()
     val balanceNegative = state.balanceText.startsWith("-")
     val amountSize = when {
-        balance.length > 18 -> 26.sp
-        balance.length > 12 -> 34.sp
-        else -> 44.sp
+        balance.length > 18 -> 25.sp
+        balance.length > 12 -> 33.sp
+        else -> 42.sp
     }
+    val pulse = rememberZzzPulseAlpha()
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .zzzHardShadow(ZzzPanelShape, 4.dp)
             .clip(ZzzPanelShape)
             .background(ZzzSurface)
-            .zzzHardwareBorder(ZzzPanelShape)
+            .zzzHardwareBorder(
+                shape = ZzzPanelShape,
+                outerColor = ZzzBorderHard,
+                innerColor = ZzzBorderMetal,
+                outerWidth = 2.5.dp,
+                innerWidth = 1.2.dp
+            )
     ) {
-        // 顶栏状态条：左“本月结余” + 右内嵌月份胶囊
+        // 顶栏标题条：呼吸橙灯 + “本月结余” + INTER-LEDGER + 内嵌月份胶囊
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -765,24 +867,31 @@ private fun ZzzAssetCard(
                     spacing = 10.dp,
                     strokeWidth = 3.dp
                 )
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Box(
                     Modifier
                         .size(8.dp)
-                        .background(ZzzSignalOrange, CircleShape)
+                        .background(ZzzSignalOrange.copy(alpha = pulse), CircleShape)
                 )
-                Text(
-                    text = "本月结余",
-                    style = ZzzItalicDisplayStyle.copy(fontSize = 15.sp),
-                    color = ZzzInkWhite
-                )
+                Column {
+                    Text(
+                        text = "本月结余",
+                        style = ZzzItalicDisplayStyle.copy(fontSize = 15.sp, shadow = ZzzTitleShadow),
+                        color = ZzzInkWhite
+                    )
+                    Text(
+                        text = "INTER-LEDGER",
+                        style = ZzzMonoTagStyle.copy(fontSize = 8.sp),
+                        color = ZzzInkMuted
+                    )
+                }
             }
             ZzzMonthPill(
                 text = "${state.year}年${state.month}月",
@@ -792,62 +901,114 @@ private fun ZzzAssetCard(
             )
         }
 
-        HorizontalDivider(color = ZzzBorderMuted, thickness = 1.dp)
+        HorizontalDivider(color = ZzzBorderMetal, thickness = 1.dp)
 
         Column(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // 主结余内凹屏幕槽
-            Row(
+            // 中部 CRT 显像管主屏幕
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(ZzzSlotShape)
-                    .background(ZzzRecessed)
-                    .border(1.dp, ZzzBorderMuted, ZzzSlotShape)
-                    .zzzDotMatrix(dotColor = Color.White.copy(alpha = 0.035f), step = 10.dp)
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    .background(ZzzCrtScreen)
+                    .zzzCrtScanlines()
+                    .border(1.5.dp, ZzzBorderMetal, ZzzSlotShape)
+                    .zzzViewfinderCorners(color = ZzzBorderBright)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(
-                    Modifier
-                        .width(4.dp)
-                        .height(42.dp)
-                        .background(
-                            if (balanceNegative) ZzzSignalOrange else ZzzAcidGreen,
-                            RoundedCornerShape(2.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "HDD // NET",
+                        style = ZzzMonoTagStyle.copy(fontSize = 10.sp),
+                        color = ZzzAcidGreen
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Canvas(Modifier.size(width = 14.dp, height = 10.dp)) {
+                            val barW = 3.dp.toPx()
+                            val gap = 2.dp.toPx()
+                            listOf(0.42f to ZzzAcidGreen, 0.70f to ZzzAcidGreen, 1f to ZzzSignalOrange)
+                                .forEachIndexed { i, (fraction, color) ->
+                                    val barH = size.height * fraction
+                                    drawRect(
+                                        color = color,
+                                        topLeft = Offset(i * (barW + gap), size.height - barH),
+                                        size = Size(barW, barH)
+                                    )
+                                }
+                        }
+                        Text(
+                            text = String.format(Locale.US, "CH-%02d", state.month),
+                            style = ZzzMonoTagStyle.copy(fontSize = 10.sp),
+                            color = ZzzInkMuted
                         )
-                )
-                Text(
-                    text = balance,
-                    modifier = Modifier.weight(1f),
-                    style = ZzzItalicDisplayStyle.copy(
-                        fontSize = amountSize,
-                        letterSpacing = (-0.5).sp,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = if (balanceNegative) ZzzSignalOrange else ZzzInkWhite,
-                    maxLines = 1
-                )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        Modifier
+                            .width(5.dp)
+                            .height(44.dp)
+                            .background(
+                                if (balanceNegative) ZzzSignalOrange else ZzzAcidGreen,
+                                RoundedCornerShape(3.dp)
+                            )
+                    )
+                    Box(modifier = Modifier.weight(1f)) {
+                        val mainStyle = ZzzItalicDisplayStyle.copy(
+                            fontSize = amountSize,
+                            letterSpacing = (-0.5).sp,
+                            fontFeatureSettings = "tnum"
+                        )
+                        Text(
+                            text = balance,
+                            modifier = Modifier.offset(x = 1.5.dp),
+                            style = mainStyle,
+                            color = if (balanceNegative) ZzzAlertRed.copy(alpha = 0.28f) else ZzzCyan.copy(alpha = 0.28f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = balance,
+                            style = mainStyle.copy(shadow = ZzzHeroShadow),
+                            color = if (balanceNegative) ZzzSignalOrange else ZzzInkWhite,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
 
-            // 底部收支双舱
+            // 底部收支双仪表舱
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 ZzzSummaryCabin(
-                    label = "收入",
+                    label = "收入 · IN",
                     value = state.incomeText.asYuan(),
-                    dotColor = ZzzAcidGreen,
+                    barColor = ZzzAcidGreen,
                     valueColor = ZzzAcidGreen,
                     modifier = Modifier.weight(1f)
                 )
                 ZzzSummaryCabin(
-                    label = "支出",
+                    label = "支出 · OUT",
                     value = state.expenseText.asYuan(),
-                    dotColor = ZzzSignalOrange,
+                    barColor = ZzzSignalOrange,
                     valueColor = ZzzInkWhite,
                     modifier = Modifier.weight(1f)
                 )
@@ -860,36 +1021,39 @@ private fun ZzzAssetCard(
 private fun ZzzSummaryCabin(
     label: String,
     value: String,
-    dotColor: Color,
+    barColor: Color,
     valueColor: Color,
     modifier: Modifier
 ) {
-    Column(
+    Row(
         modifier = modifier
             .clip(ZzzSlotShape)
-            .background(ZzzRecessed)
+            .background(ZzzCrtScreen)
             .border(1.dp, ZzzBorderMuted, ZzzSlotShape)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Box(Modifier.size(6.dp).background(dotColor, CircleShape))
+        Box(
+            Modifier
+                .width(4.dp)
+                .height(34.dp)
+                .background(barColor, RoundedCornerShape(2.dp))
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = label,
-                style = ZzzDisplayStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                style = ZzzMonoTagStyle.copy(fontSize = 10.sp),
                 color = ZzzInkMuted
             )
+            Text(
+                text = value,
+                style = ZzzItalicDisplayStyle.copy(fontSize = 18.sp, fontFeatureSettings = "tnum"),
+                color = valueColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
-        Text(
-            text = value,
-            style = ZzzItalicDisplayStyle.copy(fontSize = 19.sp, fontFeatureSettings = "tnum"),
-            color = valueColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 
@@ -898,14 +1062,33 @@ private fun ZzzAddRecordButton(onClick: () -> Unit) {
     ZzzPressButton(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        minHeight = 58.dp,
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
+        minHeight = 60.dp,
+        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp)
     ) {
-        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(22.dp))
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(ZzzBorderHard),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Default.Add,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = ZzzAcidGreen
+            )
+        }
         Text(
             text = "记一笔",
             style = ZzzItalicDisplayStyle.copy(fontSize = 21.sp),
+            color = ZzzBorderHard,
             textAlign = TextAlign.Center
+        )
+        Text(
+            text = "»",
+            style = ZzzItalicDisplayStyle.copy(fontSize = 22.sp),
+            color = ZzzBorderHard
         )
     }
 }
@@ -916,14 +1099,15 @@ internal fun ZzzCategoryBadge(categoryName: String, income: Boolean) {
     val category = ZzzCategoryIcon.entries.firstOrNull { label in it.aliases }
         ?: if (income) ZzzCategoryIcon.WALLET else ZzzCategoryIcon.RECEIPT
     val shape = RoundedCornerShape(12.dp)
-    val border = if (income) ZzzAcidGreen.copy(alpha = 0.75f) else ZzzBorderMetal
+    val border = if (income) ZzzAcidGreen.copy(alpha = 0.8f) else ZzzBorderMetal
     val iconTint = if (income) ZzzAcidGreen else ZzzInkWhite
 
     Box(
         modifier = Modifier
             .size(38.dp)
             .clip(shape)
-            .background(ZzzRecessed)
+            .background(ZzzCrtScreen)
+            .zzzCrtScanlines()
             .border(1.5.dp, border, shape),
         contentAlignment = Alignment.Center
     ) {

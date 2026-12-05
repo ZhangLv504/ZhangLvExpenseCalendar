@@ -51,15 +51,18 @@ import com.zhanglv.expense.domain.CsvExporter
 import com.zhanglv.expense.domain.TxType
 import com.zhanglv.expense.ui.home.ZzzAcidGreen
 import com.zhanglv.expense.ui.home.ZzzAlertRed
-import com.zhanglv.expense.ui.home.ZzzBgDeep
+import com.zhanglv.expense.ui.home.ZzzBorderHard
 import com.zhanglv.expense.ui.home.ZzzBorderMuted
 import com.zhanglv.expense.ui.home.ZzzCategoryBadge
 import com.zhanglv.expense.ui.home.ZzzInkMuted
 import com.zhanglv.expense.ui.home.ZzzInkWhite
+import com.zhanglv.expense.ui.home.ZzzPillShape
 import com.zhanglv.expense.ui.home.ZzzSignalOrange
 import com.zhanglv.expense.ui.home.ZzzSlotShape
 import com.zhanglv.expense.ui.home.ZzzSurface
-import com.zhanglv.expense.ui.home.zzzDotMatrix
+import com.zhanglv.expense.ui.home.rememberZzzStripePhase
+import com.zhanglv.expense.ui.home.zzzHazardBar
+import com.zhanglv.expense.ui.home.zzzWallpaper
 import com.zhanglv.expense.ui.theme.LedgerButton
 import com.zhanglv.expense.ui.theme.LedgerChip
 import com.zhanglv.expense.ui.theme.LedgerDialog
@@ -68,8 +71,11 @@ import com.zhanglv.expense.ui.theme.LedgerPanel
 import com.zhanglv.expense.ui.theme.LedgerSectionLabel
 import com.zhanglv.expense.ui.theme.LedgerTextField
 import com.zhanglv.expense.ui.theme.LedgerTopBar
+import com.zhanglv.expense.ui.theme.ZzzEmptyState
 import com.zhanglv.expense.ui.theme.ZzzItalicDisplayStyle
+import com.zhanglv.expense.ui.theme.ZzzMonoTagStyle
 import com.zhanglv.expense.ui.theme.ZzzProgressBar
+import com.zhanglv.expense.ui.theme.ZzzSegmentedRail
 import com.zhanglv.expense.ui.theme.ZzzTopBarActionChip
 import com.zhanglv.expense.ui.theme.isZzzTheme
 import java.util.Locale
@@ -130,6 +136,7 @@ fun StatsScreen(
         topBar = {
             LedgerTopBar(
                 title = "统计",
+                subtitle = "HDD // STATS",
                 onBack = onBack,
                 actions = {
                     if (isZzzTheme) {
@@ -160,7 +167,7 @@ fun StatsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (zzz) Modifier.background(ZzzBgDeep).zzzDotMatrix() else Modifier)
+                .then(if (zzz) Modifier.zzzWallpaper() else Modifier)
                 .padding(innerPadding),
             contentPadding = PaddingValues(bottom = 24.dp)
         ) {
@@ -192,20 +199,34 @@ fun StatsScreen(
                 }
             }
             item {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    LedgerChip(
-                        selected = state.type == TxType.EXPENSE,
-                        onClick = { viewModel.setType(TxType.EXPENSE) },
-                        label = { Text("支出") }
+                if (zzz) {
+                    ZzzSegmentedRail(
+                        options = listOf(
+                            TxType.EXPENSE to "支出",
+                            TxType.INCOME to "收入"
+                        ),
+                        selected = state.type,
+                        onSelect = viewModel::setType,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
                     )
-                    LedgerChip(
-                        selected = state.type == TxType.INCOME,
-                        onClick = { viewModel.setType(TxType.INCOME) },
-                        label = { Text("收入") }
-                    )
+                } else {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        LedgerChip(
+                            selected = state.type == TxType.EXPENSE,
+                            onClick = { viewModel.setType(TxType.EXPENSE) },
+                            label = { Text("支出") }
+                        )
+                        LedgerChip(
+                            selected = state.type == TxType.INCOME,
+                            onClick = { viewModel.setType(TxType.INCOME) },
+                            label = { Text("收入") }
+                        )
+                    }
                 }
             }
             item {
@@ -236,15 +257,23 @@ fun StatsScreen(
             }
             if (state.items.isEmpty()) {
                 item {
-                    Text(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        text = if (state.type == TxType.EXPENSE) "本月暂无支出记录" else "本月暂无收入记录",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
+                    val emptyMsg = if (state.type == TxType.EXPENSE) "本月暂无支出记录" else "本月暂无收入记录"
+                    if (zzz) {
+                        ZzzEmptyState(
+                            text = emptyMsg,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    } else {
+                        Text(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            text = emptyMsg,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             } else {
                 items(state.items, key = { it.name }) { stat ->
@@ -378,6 +407,35 @@ private fun BudgetCard(
             if (state.budgetSet) {
                 val progress = (if (state.budgetPercent > 100) 100 else state.budgetPercent) / 100f
                 if (isZzzTheme) {
+                    if (state.budgetOver) {
+                        val hazardPhase = rememberZzzStripePhase(2200)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(ZzzPillShape)
+                                .zzzHazardBar(
+                                    primary = ZzzSignalOrange,
+                                    secondary = ZzzBorderHard,
+                                    stripeWidth = 8.dp,
+                                    phase = hazardPhase
+                                )
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(ZzzPillShape)
+                                    .background(ZzzBorderHard)
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "OVER BUDGET // 已超支",
+                                    style = ZzzMonoTagStyle.copy(fontSize = 10.sp),
+                                    color = ZzzSignalOrange
+                                )
+                            }
+                        }
+                    }
                     ZzzProgressBar(
                         progress = progress,
                         over = state.budgetOver,

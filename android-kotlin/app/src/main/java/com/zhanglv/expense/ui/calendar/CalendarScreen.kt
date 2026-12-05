@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -45,7 +47,7 @@ import com.zhanglv.expense.data.LedgerRepository
 import com.zhanglv.expense.domain.TransactionRecord
 import com.zhanglv.expense.domain.TxType
 import com.zhanglv.expense.ui.home.ZzzAcidGreen
-import com.zhanglv.expense.ui.home.ZzzBgDeep
+import com.zhanglv.expense.ui.home.ZzzAcidGreenStripe
 import com.zhanglv.expense.ui.home.ZzzBorderHard
 import com.zhanglv.expense.ui.home.ZzzBorderMetal
 import com.zhanglv.expense.ui.home.ZzzBorderMuted
@@ -56,10 +58,14 @@ import com.zhanglv.expense.ui.home.ZzzRecessed
 import com.zhanglv.expense.ui.home.ZzzSignalOrange
 import com.zhanglv.expense.ui.home.ZzzSlotShape
 import com.zhanglv.expense.ui.home.ZzzSurface
-import com.zhanglv.expense.ui.home.zzzDotMatrix
+import com.zhanglv.expense.ui.home.rememberZzzStripePhase
+import com.zhanglv.expense.ui.home.zzzDiagonalStripes
+import com.zhanglv.expense.ui.home.zzzWallpaper
+import com.zhanglv.expense.ui.theme.LedgerPanel
 import com.zhanglv.expense.ui.theme.LedgerSectionLabel
 import com.zhanglv.expense.ui.theme.LedgerTopBar
 import com.zhanglv.expense.ui.theme.ZzzDisplayStyle
+import com.zhanglv.expense.ui.theme.ZzzEmptyState
 import com.zhanglv.expense.ui.theme.ZzzItalicDisplayStyle
 import com.zhanglv.expense.ui.theme.ZzzMonthPill
 import com.zhanglv.expense.ui.theme.isZzzTheme
@@ -84,6 +90,7 @@ fun CalendarScreen(
         topBar = {
             LedgerTopBar(
                 title = "日历",
+                subtitle = "INTER-KNOT // SCHEDULE",
                 onBack = onBack
             )
         }
@@ -92,7 +99,7 @@ fun CalendarScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (zzz) Modifier.background(ZzzBgDeep).zzzDotMatrix() else Modifier)
+                .then(if (zzz) Modifier.zzzWallpaper() else Modifier)
                 .padding(innerPadding)
         ) {
             if (zzz) {
@@ -125,9 +132,26 @@ fun CalendarScreen(
                 }
             }
 
-            WeekdayHeader()
-            CalendarGrid(state = state, onSelectDay = viewModel::selectDay)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            if (zzz) {
+                LedgerPanel(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        WeekdayHeader()
+                        CalendarGrid(state = state, onSelectDay = viewModel::selectDay)
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            } else {
+                WeekdayHeader()
+                CalendarGrid(state = state, onSelectDay = viewModel::selectDay)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
 
             val selected = state.selectedDay
             if (selected == null) {
@@ -135,15 +159,19 @@ fun CalendarScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .padding(24.dp),
+                        .padding(horizontal = 16.dp, vertical = 20.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "点击日期查看当天明细",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
+                    if (zzz) {
+                        ZzzEmptyState(text = "点击日期查看当天明细")
+                    } else {
+                        Text(
+                            text = "点击日期查看当天明细",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             } else {
                 Row(
@@ -167,14 +195,19 @@ fun CalendarScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f),
+                            .weight(1f)
+                            .padding(horizontal = 16.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = "当天没有账目",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        if (zzz) {
+                            ZzzEmptyState(text = "当天没有账目")
+                        } else {
+                            Text(
+                                text = "当天没有账目",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 } else {
                     LazyColumn(
@@ -235,6 +268,8 @@ private fun WeekdayHeader() {
 
 @Composable
 private fun CalendarGrid(state: CalendarUiState, onSelectDay: (Int) -> Unit) {
+    val zzz = isZzzTheme
+    val stripePhase = if (zzz) rememberZzzStripePhase() else 0f
     val totalCells = state.leadingBlanks + state.days.size
     val rows = if (totalCells == 0) 0 else (totalCells + 6) / 7
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
@@ -254,6 +289,7 @@ private fun CalendarGrid(state: CalendarUiState, onSelectDay: (Int) -> Unit) {
                             modifier = Modifier.weight(1f),
                             day = day,
                             selected = state.selectedDay == day.day,
+                            stripePhase = stripePhase,
                             onClick = { onSelectDay(day.day) }
                         )
                     }
@@ -268,6 +304,7 @@ private fun DayCell(
     modifier: Modifier,
     day: CalendarDay,
     selected: Boolean,
+    stripePhase: Float,
     onClick: () -> Unit
 ) {
     val zzz = isZzzTheme
@@ -289,6 +326,18 @@ private fun DayCell(
             .clip(cellShape)
             .background(cellBg)
             .then(
+                if (zzz && selected) {
+                    Modifier.zzzDiagonalStripes(
+                        stripeColor = ZzzAcidGreenStripe,
+                        spacing = 8.dp,
+                        strokeWidth = 3.dp,
+                        phase = stripePhase
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .then(
                 if (zzz) {
                     val borderColor = when {
                         selected -> ZzzInkWhite
@@ -303,6 +352,16 @@ private fun DayCell(
             .selectable(selected = selected, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
+        if (zzz && hasActivity && !selected) {
+            val dotColor = if (day.expenseCents > 0) ZzzSignalOrange else ZzzAcidGreen
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp)
+                    .size(5.dp)
+                    .background(dotColor, CircleShape)
+            )
+        }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = day.day.toString(),

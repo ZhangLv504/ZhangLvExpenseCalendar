@@ -2,6 +2,7 @@ package com.zhanglv.expense.ui.charts
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,10 +27,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -39,14 +42,19 @@ import com.zhanglv.expense.data.LedgerRepository
 import com.zhanglv.expense.domain.CategoryStat
 import com.zhanglv.expense.domain.MonthPoint
 import com.zhanglv.expense.ui.home.ZzzAcidGreen
-import com.zhanglv.expense.ui.home.ZzzBgDeep
+import com.zhanglv.expense.ui.home.ZzzBorderBright
+import com.zhanglv.expense.ui.home.ZzzBorderMetal
 import com.zhanglv.expense.ui.home.ZzzBorderMuted
 import com.zhanglv.expense.ui.home.ZzzChartPalette
+import com.zhanglv.expense.ui.home.ZzzCrtScreen
 import com.zhanglv.expense.ui.home.ZzzInkMuted
 import com.zhanglv.expense.ui.home.ZzzInkWhite
 import com.zhanglv.expense.ui.home.ZzzSignalOrange
+import com.zhanglv.expense.ui.home.ZzzSlotShape
 import com.zhanglv.expense.ui.home.ZzzSurface
-import com.zhanglv.expense.ui.home.zzzDotMatrix
+import com.zhanglv.expense.ui.home.zzzCrtScanlines
+import com.zhanglv.expense.ui.home.zzzViewfinderCorners
+import com.zhanglv.expense.ui.home.zzzWallpaper
 import com.zhanglv.expense.ui.theme.LedgerPanel
 import com.zhanglv.expense.ui.theme.LedgerSectionLabel
 import com.zhanglv.expense.ui.theme.LedgerTopBar
@@ -71,6 +79,7 @@ fun ChartsScreen(
         topBar = {
             LedgerTopBar(
                 title = "图表",
+                subtitle = "HDD // ANALYTICS",
                 onBack = onBack
             )
         }
@@ -78,7 +87,7 @@ fun ChartsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (isZzzTheme) Modifier.background(ZzzBgDeep).zzzDotMatrix() else Modifier)
+                .then(if (isZzzTheme) Modifier.zzzWallpaper() else Modifier)
                 .padding(innerPadding),
             contentPadding = PaddingValues(bottom = 24.dp)
         ) {
@@ -148,63 +157,70 @@ private fun TrendCard(points: List<MonthPoint>) {
         if (points.isEmpty() || points.all { it.incomeCents == 0L && it.expenseCents == 0L }) {
             EmptyHint("暂无数据")
         } else {
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(160.dp)
-            ) {
-                if (zzz) {
-                    val gridColor = ZzzBorderMuted.copy(alpha = 0.7f)
-                    listOf(0.25f, 0.5f, 0.75f).forEach { fraction ->
-                        val y = size.height * fraction
-                        drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
-                    }
-                }
-                val maxValue = maxOf(
-                    points.maxOf { it.incomeCents },
-                    points.maxOf { it.expenseCents }
-                ).coerceAtLeast(1L).toFloat()
-                val groupWidth = size.width / points.size
-                val barWidth = groupWidth * 0.26f
-                val gap = 2.dp.toPx()
-                val corner = CornerRadius(4.dp.toPx())
-                points.forEachIndexed { index, point ->
-                    val centerX = groupWidth * index + groupWidth / 2f
-                    val incomeHeight = point.incomeCents / maxValue * size.height
-                    val expenseHeight = point.expenseCents / maxValue * size.height
-                    if (incomeHeight > 0f) {
-                        if (zzz) {
-                            drawRoundRect(
-                                color = incomeColor,
-                                topLeft = Offset(centerX - barWidth - gap, size.height - incomeHeight),
-                                size = Size(barWidth, incomeHeight),
-                                cornerRadius = corner
-                            )
-                        } else {
-                            drawRect(
-                                color = incomeColor,
-                                topLeft = Offset(centerX - barWidth - gap, size.height - incomeHeight),
-                                size = Size(barWidth, incomeHeight)
-                            )
+            val chartCanvas: @Composable () -> Unit = {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(160.dp)
+                ) {
+                    if (zzz) {
+                        val gridColor = ZzzBorderMuted.copy(alpha = 0.7f)
+                        listOf(0.25f, 0.5f, 0.75f).forEach { fraction ->
+                            val y = size.height * fraction
+                            drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
                         }
                     }
-                    if (expenseHeight > 0f) {
-                        if (zzz) {
-                            drawRoundRect(
-                                color = expenseColor,
-                                topLeft = Offset(centerX + gap, size.height - expenseHeight),
-                                size = Size(barWidth, expenseHeight),
-                                cornerRadius = corner
-                            )
-                        } else {
-                            drawRect(
-                                color = expenseColor,
-                                topLeft = Offset(centerX + gap, size.height - expenseHeight),
-                                size = Size(barWidth, expenseHeight)
-                            )
+                    val maxValue = maxOf(
+                        points.maxOf { it.incomeCents },
+                        points.maxOf { it.expenseCents }
+                    ).coerceAtLeast(1L).toFloat()
+                    val groupWidth = size.width / points.size
+                    val barWidth = groupWidth * 0.26f
+                    val gap = 2.dp.toPx()
+                    val corner = CornerRadius(4.dp.toPx())
+                    points.forEachIndexed { index, point ->
+                        val centerX = groupWidth * index + groupWidth / 2f
+                        val incomeHeight = point.incomeCents / maxValue * size.height
+                        val expenseHeight = point.expenseCents / maxValue * size.height
+                        if (incomeHeight > 0f) {
+                            if (zzz) {
+                                drawRoundRect(
+                                    color = incomeColor,
+                                    topLeft = Offset(centerX - barWidth - gap, size.height - incomeHeight),
+                                    size = Size(barWidth, incomeHeight),
+                                    cornerRadius = corner
+                                )
+                            } else {
+                                drawRect(
+                                    color = incomeColor,
+                                    topLeft = Offset(centerX - barWidth - gap, size.height - incomeHeight),
+                                    size = Size(barWidth, incomeHeight)
+                                )
+                            }
+                        }
+                        if (expenseHeight > 0f) {
+                            if (zzz) {
+                                drawRoundRect(
+                                    color = expenseColor,
+                                    topLeft = Offset(centerX + gap, size.height - expenseHeight),
+                                    size = Size(barWidth, expenseHeight),
+                                    cornerRadius = corner
+                                )
+                            } else {
+                                drawRect(
+                                    color = expenseColor,
+                                    topLeft = Offset(centerX + gap, size.height - expenseHeight),
+                                    size = Size(barWidth, expenseHeight)
+                                )
+                            }
                         }
                     }
                 }
+            }
+            if (zzz) {
+                ZzzChartMonitor { chartCanvas() }
+            } else {
+                chartCanvas()
             }
             Row(modifier = Modifier.fillMaxWidth()) {
                 points.forEach { point ->
@@ -236,41 +252,48 @@ private fun DailyExpenseCard(values: List<Long>) {
         if (values.isEmpty() || total == 0L) {
             EmptyHint("本月暂无支出")
         } else {
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(140.dp)
-            ) {
-                if (zzz) {
-                    val gridColor = ZzzBorderMuted.copy(alpha = 0.7f)
-                    listOf(0.25f, 0.5f, 0.75f).forEach { fraction ->
-                        val y = size.height * fraction
-                        drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+            val dailyCanvas: @Composable () -> Unit = {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(140.dp)
+                ) {
+                    if (zzz) {
+                        val gridColor = ZzzBorderMuted.copy(alpha = 0.7f)
+                        listOf(0.25f, 0.5f, 0.75f).forEach { fraction ->
+                            val y = size.height * fraction
+                            drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                        }
                     }
-                }
-                val maxValue = values.maxOf { it }.coerceAtLeast(1L).toFloat()
-                val slot = size.width / values.size
-                val barWidth = slot * 0.6f
-                val corner = CornerRadius(3.dp.toPx())
-                values.forEachIndexed { index, cents ->
-                    val barHeight = cents / maxValue * size.height
-                    if (barHeight > 0f) {
-                        if (zzz) {
-                            drawRoundRect(
-                                color = expenseColor,
-                                topLeft = Offset(slot * index + (slot - barWidth) / 2f, size.height - barHeight),
-                                size = Size(barWidth, barHeight),
-                                cornerRadius = corner
-                            )
-                        } else {
-                            drawRect(
-                                color = expenseColor,
-                                topLeft = Offset(slot * index + (slot - barWidth) / 2f, size.height - barHeight),
-                                size = Size(barWidth, barHeight)
-                            )
+                    val maxValue = values.maxOf { it }.coerceAtLeast(1L).toFloat()
+                    val slot = size.width / values.size
+                    val barWidth = slot * 0.6f
+                    val corner = CornerRadius(3.dp.toPx())
+                    values.forEachIndexed { index, cents ->
+                        val barHeight = cents / maxValue * size.height
+                        if (barHeight > 0f) {
+                            if (zzz) {
+                                drawRoundRect(
+                                    color = expenseColor,
+                                    topLeft = Offset(slot * index + (slot - barWidth) / 2f, size.height - barHeight),
+                                    size = Size(barWidth, barHeight),
+                                    cornerRadius = corner
+                                )
+                            } else {
+                                drawRect(
+                                    color = expenseColor,
+                                    topLeft = Offset(slot * index + (slot - barWidth) / 2f, size.height - barHeight),
+                                    size = Size(barWidth, barHeight)
+                                )
+                            }
                         }
                     }
                 }
+            }
+            if (zzz) {
+                ZzzChartMonitor { dailyCanvas() }
+            } else {
+                dailyCanvas()
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -294,9 +317,25 @@ private fun DailyExpenseCard(values: List<Long>) {
 }
 
 @Composable
+private fun ZzzChartMonitor(content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(ZzzSlotShape)
+            .background(ZzzCrtScreen)
+            .zzzCrtScanlines()
+            .border(1.dp, ZzzBorderMetal, ZzzSlotShape)
+            .zzzViewfinderCorners(color = ZzzBorderBright)
+            .padding(12.dp)
+    ) {
+        content()
+    }
+}
+
+@Composable
 private fun CategoryPieCard(categories: List<CategoryStat>) {
     val zzz = isZzzTheme
-    val holeColor = if (zzz) ZzzSurface else MaterialTheme.colorScheme.surface
+    val holeColor = if (zzz) ZzzCrtScreen else MaterialTheme.colorScheme.surface
     val palette = if (zzz) {
         ZzzChartPalette
     } else {
@@ -317,37 +356,55 @@ private fun CategoryPieCard(categories: List<CategoryStat>) {
         if (categories.isEmpty() || total == 0L) {
             EmptyHint("本月暂无支出")
         } else {
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
-                Canvas(modifier = Modifier.size(180.dp)) {
-                    var startAngle = -90f
-                    categories.forEachIndexed { index, stat ->
-                        val sweep = stat.totalCents.toFloat() / total.toFloat() * 360f
-                        drawArc(
-                            color = palette[index % palette.size],
-                            startAngle = startAngle,
-                            sweepAngle = sweep,
-                            useCenter = true,
-                            topLeft = Offset.Zero,
-                            size = Size(size.width, size.height)
-                        )
-                        if (zzz && categories.size > 1) {
+            val pieBox: @Composable () -> Unit = {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(modifier = Modifier.size(180.dp)) {
+                        var startAngle = -90f
+                        categories.forEachIndexed { index, stat ->
+                            val sweep = stat.totalCents.toFloat() / total.toFloat() * 360f
                             drawArc(
-                                color = ZzzSurface,
+                                color = palette[index % palette.size],
                                 startAngle = startAngle,
                                 sweepAngle = sweep,
                                 useCenter = true,
                                 topLeft = Offset.Zero,
-                                size = Size(size.width, size.height),
-                                style = Stroke(width = 1.5.dp.toPx())
+                                size = Size(size.width, size.height)
+                            )
+                            if (zzz && categories.size > 1) {
+                                drawArc(
+                                    color = ZzzCrtScreen,
+                                    startAngle = startAngle,
+                                    sweepAngle = sweep,
+                                    useCenter = true,
+                                    topLeft = Offset.Zero,
+                                    size = Size(size.width, size.height),
+                                    style = Stroke(width = 1.5.dp.toPx())
+                                )
+                            }
+                            startAngle += sweep
+                        }
+                        val innerRadius = size.minDimension / 4f
+                        drawCircle(color = holeColor, radius = innerRadius)
+                        if (zzz) {
+                            drawCircle(
+                                color = ZzzBorderMetal,
+                                radius = innerRadius,
+                                style = Stroke(
+                                    width = 1.5.dp.toPx(),
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
+                                )
                             )
                         }
-                        startAngle += sweep
                     }
-                    drawCircle(color = holeColor, radius = size.minDimension / 4f)
                 }
+            }
+            if (zzz) {
+                ZzzChartMonitor { pieBox() }
+            } else {
+                pieBox()
             }
             categories.forEachIndexed { index, stat ->
                 Row(

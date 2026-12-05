@@ -2,7 +2,6 @@ package com.zhanglv.expense.ui.backup
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,9 +31,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zhanglv.expense.data.LedgerRepository
 import com.zhanglv.expense.domain.BackupCodec
 import com.zhanglv.expense.ui.home.ZzzAcidGreen
-import com.zhanglv.expense.ui.home.ZzzBgDeep
 import com.zhanglv.expense.ui.home.ZzzRecessed
-import com.zhanglv.expense.ui.home.zzzDotMatrix
+import com.zhanglv.expense.ui.home.zzzWallpaper
 import com.zhanglv.expense.ui.theme.LedgerButton
 import com.zhanglv.expense.ui.theme.LedgerDialog
 import com.zhanglv.expense.ui.theme.LedgerPanel
@@ -120,6 +118,7 @@ fun BackupScreen(
         topBar = {
             LedgerTopBar(
                 title = "备份与恢复",
+                subtitle = "HDD // ARCHIVE",
                 onBack = onBack
             )
         }
@@ -128,7 +127,7 @@ fun BackupScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (zzz) Modifier.background(ZzzBgDeep).zzzDotMatrix() else Modifier)
+                .then(if (zzz) Modifier.zzzWallpaper() else Modifier)
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
@@ -177,6 +176,7 @@ fun BackupScreen(
         LedgerDialog(
             onDismissRequest = viewModel::cancelImport,
             title = "恢复备份？",
+            destructive = true,
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(state.pendingSummary)
