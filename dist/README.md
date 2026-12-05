@@ -25,6 +25,7 @@ APK 不入库，仅在本机 `dist/` 保留备份。本文件记录每个交付�
 | 1.5.0 | 19 | universal（arm64-v8a / armeabi-v7a / x86 / x86_64） | `zhanglv-expense-1.5.0-universal-release.apk` | `489c35e47de49ccd879490896615ff637d01a0b05fa5d5760c8b8c3b34fed12f` | `v1.5.0` | K6：五套主题风格可切换（明日方舟 / 崩坏：星穹铁道 / 绝区零 / 鸣潮 / 原神，默认绝区零），首页 ⋮ →「主题风格」即时换肤并持久化；正式签名 v2/v3，可覆盖 1.4.0；模拟器 x86_64 验收通过（5 套风格 × 7 页、重启保持），真机未验证 |
 | 1.6.2 | 22 | universal（arm64-v8a / armeabi-v7a / x86 / x86_64） | `zhanglv-expense-1.6.2-universal-release.apk` | `36a555d21b42c0b32ca4b30d639adf3ceba3bb1b4a48cfbbc50dc2b7571b5d54` | `v1.6.2` | K7：绝区零风格覆盖记账编辑、分类、备份、日历、统计、图表和主题页；主题体系重构（LedgerControls）与首页改版。正式签名 v2/v3，证书与 1.6.1 一致。29 项单测通过，Android 15 模拟器通过页面走查、保存、统计和主题切换检查。1.6.0 / 1.6.1 为过程构建，未登记。 |
 | 1.7.0 | 23 | universal（arm64-v8a / armeabi-v7a / x86 / x86_64） | `zhanglv-expense-1.7.0-universal-release.apk` | `a9fd63504f275a6fe9bff12113ed7f450fb73a7efd16e4df3538b23969f47c94` | `v1.7.0` | K8：移除临时旧版（Qt）备份导入器，导入统一走新格式；旧格式备份提示「生成器标识不匹配」。正式签名 v2/v3，可覆盖 1.6.2。24 项单测通过，模拟器验证新版导出/恢复往返与旧格式拒绝；真机未验证。 |
+| 1.8.0 | 24 | universal（arm64-v8a / armeabi-v7a / x86 / x86_64） | `zhanglv-expense-1.8.0-universal-release.apk` | `651b452d06fecff31778e035eb41e93fa81821afbec836414d86a47dbd922fb8` | `v1.8.0` | K9：绝区零风格 v2 视觉改版（新色板/橙辅助色、圆角控件、首页重构、全页改造）。正式签名 v2/v3，可覆盖 1.7.0。24 项单测通过，debug 全量走查 + release 冒烟通过；真机未验证。 |
 
 > **架构分界**：1.1.0 起为 Kotlin + Jetpack Compose + Room 原生实现，Qt 版冻结在 1.0.6。
 > 新架构不读取旧 Qt 账本文件；旧版 JSON 备份的导入在 K5 以临时迁移器提供，导入完成后可移除。

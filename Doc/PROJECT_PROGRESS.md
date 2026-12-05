@@ -7,9 +7,9 @@
 
 | 项         | 当前值                                                       |
 | ---------- | ------------------------------------------------------------ |
-| 当前里程碑 | **K8 — 已交付**（移除旧版 Qt 备份导入器） |
-| 当前版本   | `android-kotlin` `1.7.0`（versionCode 23，正式签名包已交付）；Qt 侧 `1.0.6` 存档于 `archive/qt` |
-| 下一步动作 | K0–K8 路线全部完成；Qt→Kotlin 备份迁移通道已关闭（旧 Qt 备份不再支持导入），待用户真机复验。真机操作先遵守第 1.1 节安全契约 |
+| 当前里程碑 | **K9 — 已交付**（绝区零风格 v2 视觉改版） |
+| 当前版本   | `android-kotlin` `1.8.0`（versionCode 24，正式签名包已交付）；Qt 侧 `1.0.6` 存档于 `archive/qt` |
+| 下一步动作 | K0–K9 路线全部完成；待用户真机复验 1.8.0（v2 界面）。真机操作先遵守第 1.1 节安全契约 |
 
 ## 1. 环境契约（锁定）
 
@@ -68,6 +68,7 @@
 | K6     | 五套主题风格（方舟 / 崩铁 / 绝区零 / 鸣潮 / 原神）可切换与全页改造      | 已交付（1.5.0） |
 | K7     | 绝区零风格全页覆盖、主题体系重构（LedgerControls）、首页改版与系统栏配色 | 已交付（1.6.2） |
 | K8     | 移除临时旧版 Qt 备份导入器（`LegacyBackupImporter` 及分支/文案/测试）  | 已交付（1.7.0） |
+| K9     | 绝区零风格 v2 视觉改版（新色板、圆角体系、首页/全页重构）               | 已交付（1.8.0） |
 
 #### 新路线设计决策（已锁定）
 
@@ -85,11 +86,12 @@
   - K6 = `1.5.0`（versionCode 19）
   - K7 = `1.6.2`（versionCode 22；1.6.0 / 1.6.1 为过程构建，未登记标签）
   - K8 = `1.7.0`（versionCode 23）
+  - K9 = `1.8.0`（versionCode 24）
   - 版本号在 `android-kotlin/app/build.gradle.kts` 的 `versionCode` / `versionName` 修改，构建命令 `gradlew.bat :app:assembleRelease`（签名自动取自 `signing/`）。
 - **仓库分支约定（2026-12-05 起）**：
   - `main`：**已清空**，不再存放任何代码（提交 `b7eb774`）。
   - `archive/qt`：Qt 版完整存档，停在最后一个 Qt 提交 `0a727b1`（1.0.6 / versionCode 14）。
-  - `feat/kotlin-k<N>`：Kotlin 新架构各阶段分支；`feat/kotlin-k2`（1.1.0）、`feat/kotlin-k3`（1.2.0）、`feat/kotlin-k4`（1.3.0）、`feat/kotlin-k5`（1.4.0）；K6 起改用 `feat/kotlin-theme`（1.5.0 / 1.6.2 / 1.7.0，当前）。
+  - `feat/kotlin-k<N>`：Kotlin 新架构各阶段分支；`feat/kotlin-k2`（1.1.0）、`feat/kotlin-k3`（1.2.0）、`feat/kotlin-k4`（1.3.0）、`feat/kotlin-k5`（1.4.0）；K6 起改用 `feat/kotlin-theme`（1.5.0 / 1.6.2 / 1.7.0 / 1.8.0，当前）。
   - 后续每个 K 阶段从上一阶段分支新建 `feat/kotlin-k<N>`，推该分支，不直接推 `main`。
 
 #### K0 验收（1.1.0 / versionCode 15）
@@ -340,6 +342,28 @@
 - 签名：v2 + v3 通过，证书 SHA-256 `533e05f4…`，可覆盖 1.6.2
 - SHA-256：`a9fd63504f275a6fe9bff12113ed7f450fb73a7efd16e4df3538b23969f47c94`
 - 标签：`v1.7.0`；分支：`feat/kotlin-theme`
+
+#### K9 实现（绝区零风格 v2 视觉改版）
+
+- 色板更新：绝区零改为更深底色（`#0C0C0F` / `#1A1A1F`）+ 橙色辅助色（`#FF6600`），错误色 `#FF453A`，描述改为「新艾利都 · 潮流机能」。
+- 形状体系：绝区零由切角改为圆角 12/16/22；启动窗口背景固定 `#0C0C0F`（`values` 与 `values-night` 一致）。
+- 首页重构：结余卡内嵌月份导航、收入/支出胶囊、最近流水分组头、搜索入口、胶囊「记一笔」。
+- `LedgerControls` 与 `ZzzShapes` 重做，统计/图表/日历/分类管理/备份与恢复/主题风格全页改造为 v2 圆角风格。
+- 数据层、备份格式、路由与 24 项单测均未改动。
+
+#### K9 验收（Android 15 / x86_64 / versionCode 24）
+
+- 构建：`:app:testDebugUnitTest :app:assembleRelease` 通过；单测 **24 项全过**（无领域层改动，用例未调整）。
+- 模拟器（debug 全量走查）：首页 v2、记一笔（键盘弹出直接保存 12.34 成功，首页结余与支出联动）、账单、统计（合计/预算/结余/日均/分类占比数值正确）、日历（5 号高亮与当天明细）、分类管理、备份与恢复、主题切换（绝区零 → 明日方舟 → 绝区零 即时换肤）均正常。
+- 正式包冒烟：安装 1.8.0（versionCode 24）启动正常；验收后已 `scripts/device.sh uninstall` 卸载，无残留。
+- 真机未验证。
+
+#### K9 交付包（1.8.0 / versionCode 24）
+
+- 文件：`dist/zhanglv-expense-1.8.0-universal-release.apk`（10,639,562 字节，含 4 个 ABI）
+- 签名：v2 + v3 通过，证书 SHA-256 `533e05f4…`，可覆盖 1.7.0
+- SHA-256：`651b452d06fecff31778e035eb41e93fa81821afbec836414d86a47dbd922fb8`
+- 标签：`v1.8.0`；分支：`feat/kotlin-theme`
 
 ## 3. 架构与目录
 
@@ -656,6 +680,7 @@ ZhangLvExpense/
 
 ## 5. 变更日志
 
+- **K9 / 1.8.0（2026-12-05）**：绝区零风格 v2 视觉改版（新色板与橙色辅助色、圆角 12/16/22 形状体系、启动背景 `#0C0C0F`）；首页重构（结余卡内嵌月份导航、收支胶囊、搜索入口）与全部页面 v2 化；单测 24 项全过；模拟器 debug 全量走查 + release 冒烟通过；正式签名包 `dist/zhanglv-expense-1.8.0-universal-release.apk`（versionCode 24，v2/v3，可覆盖 1.7.0）；真机未验证。
 - **K8 / 1.7.0（2026-12-05）**：移除临时旧版 Qt 备份导入器（`LegacyBackupImporter` 及 5 项单测、`pendingLegacy` 状态与新旧格式自动识别分支、备份页旧版文案）；旧格式备份导入统一报「备份文件无效：生成器标识不匹配」；单测 24 项全过；模拟器验证新版备份导出/恢复往返与旧格式拒绝；正式签名包 `dist/zhanglv-expense-1.7.0-universal-release.apk`（versionCode 23，v2/v3）；真机未验证。
 - **K7 / 1.6.2（2026-12-05）**：绝区零风格覆盖记账编辑 / 分类 / 备份 / 日历 / 统计 / 图表 / 主题页；主题体系重构（`AppThemeStyle` 五套风格直连 Material3 配色与形状，删除 K6 旧主题层，新增 `LedgerControls` 共享控件库）；首页改版（`HomeOverview` 概览区、`ZzzShapes` 锯齿形状、两张背景图资源）；系统状态栏/导航栏随主题着色；新增 `AppThemeStyleTest` 2 项（累计 29 项全过）；模拟器 x86_64 页面走查/保存/统计/主题切换通过；正式签名包 `dist/zhanglv-expense-1.6.2-universal-release.apk`（versionCode 22，v2/v3）；真机未验证。
 - **K6 / 1.5.0（2026-12-05）**：新增五套可切换主题风格（明日方舟 / 崩坏：星穹铁道 / 绝区零 / 鸣潮 / 原神，默认绝区零），色板、形状、字阶与装饰全部依据各自风格 skill；新增主题层（`AppThemeStyle` / `ThemePalette` / `ThemeMetrics` / `ThemeTypography` / `ZhangLvTheme`）、共用组件层与 `AppSettings`（SharedPreferences 持久化）；首页 ⋮ 新增「主题风格」入口与 `theme` 路由；7 个页面全部改造；单测 27 项全过；模拟器 x86_64 验收通过（5 套风格、7 页覆盖、重启保持、键盘不收起直接保存）；正式签名包 `dist/zhanglv-expense-1.5.0-universal-release.apk`（versionCode 19，v2/v3）；真机未验证。
