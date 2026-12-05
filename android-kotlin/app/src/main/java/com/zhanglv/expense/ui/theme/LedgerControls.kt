@@ -1,7 +1,12 @@
 package com.zhanglv.expense.ui.theme
 
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -73,7 +78,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -98,6 +105,7 @@ import com.zhanglv.expense.ui.home.ZzzBorderHard
 import com.zhanglv.expense.ui.home.ZzzBorderMetal
 import com.zhanglv.expense.ui.home.ZzzBorderMuted
 import com.zhanglv.expense.ui.home.ZzzCrtScreen
+import com.zhanglv.expense.ui.home.ZzzCyan
 import com.zhanglv.expense.ui.home.ZzzInkMuted
 import com.zhanglv.expense.ui.home.ZzzInkWhite
 import com.zhanglv.expense.ui.home.ZzzInputShape
@@ -142,79 +150,410 @@ internal val ZzzPanelInk = ZzzSurface
 internal val isZzzTheme: Boolean
     @Composable get() = LocalAppThemeStyle.current == AppThemeStyle.ZENLESS
 
-/** 原创绝区零「邦布电子眼小电视」矢量徽标。 */
+internal enum class ZzzBangbooMood {
+    HAPPY,
+    ALERT,
+    WORRIED
+}
+
+/** 邦布电子眼自然眨眼缩放 (0.14f..1f)。 */
+@Composable
+private fun rememberZzzBangbooBlink(): Float {
+    val transition = rememberInfiniteTransition(label = "zzz_bangboo_blink")
+    val blink by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = 3600
+                1f at 0
+                1f at 3150
+                0.14f at 3270
+                1f at 3410
+                1f at 3600
+            },
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "blink_scale"
+    )
+    return blink
+}
+
+/**
+ * 原创《绝区零》01 号邦布「伊埃斯 (Eous)」多层次矢量形象：
+ * 经典白色机械兔耳 + 圆润机身 + 01 号活力橙围脖 + 纯黑 CRT 电子脸屏与动态电子眼。
+ */
+@Composable
+internal fun ZzzBangbooMascot(
+    modifier: Modifier = Modifier,
+    mood: ZzzBangbooMood = ZzzBangbooMood.HAPPY,
+    showBody: Boolean = true,
+    eyeColorOverride: Color? = null
+) {
+    val blink = rememberZzzBangbooBlink()
+    val eyeColor = eyeColorOverride ?: when (mood) {
+        ZzzBangbooMood.HAPPY -> ZzzAcidGreen
+        ZzzBangbooMood.ALERT -> ZzzCyan
+        ZzzBangbooMood.WORRIED -> ZzzSignalOrange
+    }
+
+    Canvas(modifier) {
+        val s = minOf(size.width, size.height)
+        val ox = (size.width - s) / 2f
+        val oy = (size.height - s) / 2f
+        val outline = (s * 0.036f).coerceAtLeast(1.2.dp.toPx())
+        val whiteShell = Color(0xFFF3F4F8)
+        val shadowShell = Color(0xFFD0D4DF)
+
+        if (showBody) {
+            // 1. 双兔耳（带外黑描边、金属内凹槽与耳尖灯）
+            drawBangbooEar(
+                pivot = Offset(ox + s * 0.37f, oy + s * 0.27f),
+                earW = s * 0.13f,
+                earH = s * 0.24f,
+                angle = -14f,
+                shellColor = whiteShell,
+                tipColor = ZzzAcidGreen,
+                outline = outline
+            )
+            drawBangbooEar(
+                pivot = Offset(ox + s * 0.63f, oy + s * 0.27f),
+                earW = s * 0.13f,
+                earH = s * 0.24f,
+                angle = 14f,
+                shellColor = whiteShell,
+                tipColor = ZzzSignalOrange,
+                outline = outline
+            )
+
+            // 2. 双小短脚
+            val footW = s * 0.14f
+            val footH = s * 0.08f
+            val footY = oy + s * 0.88f
+            val footR = CornerRadius(footH * 0.45f, footH * 0.45f)
+            drawRoundRect(ZzzSurfaceHigh, Offset(ox + s * 0.31f, footY), Size(footW, footH), footR)
+            drawRoundRect(ZzzBorderHard, Offset(ox + s * 0.31f, footY), Size(footW, footH), footR, Stroke(outline))
+            drawRoundRect(ZzzSurfaceHigh, Offset(ox + s * 0.55f, footY), Size(footW, footH), footR)
+            drawRoundRect(ZzzBorderHard, Offset(ox + s * 0.55f, footY), Size(footW, footH), footR, Stroke(outline))
+
+            // 3. 呆萌双短臂
+            rotate(-22f, pivot = Offset(ox + s * 0.26f, oy + s * 0.63f)) {
+                val armR = CornerRadius(s * 0.055f, s * 0.055f)
+                drawRoundRect(shadowShell, Offset(ox + s * 0.17f, oy + s * 0.61f), Size(s * 0.12f, s * 0.20f), armR)
+                drawRoundRect(ZzzBorderHard, Offset(ox + s * 0.17f, oy + s * 0.61f), Size(s * 0.12f, s * 0.20f), armR, Stroke(outline))
+            }
+            rotate(22f, pivot = Offset(ox + s * 0.74f, oy + s * 0.63f)) {
+                val armR = CornerRadius(s * 0.055f, s * 0.055f)
+                drawRoundRect(shadowShell, Offset(ox + s * 0.71f, oy + s * 0.61f), Size(s * 0.12f, s * 0.20f), armR)
+                drawRoundRect(ZzzBorderHard, Offset(ox + s * 0.71f, oy + s * 0.61f), Size(s * 0.12f, s * 0.20f), armR, Stroke(outline))
+            }
+
+            // 4. 圆润机身
+            val bodyL = ox + s * 0.27f
+            val bodyT = oy + s * 0.56f
+            val bodyW = s * 0.46f
+            val bodyH = s * 0.35f
+            val bodyR = CornerRadius(s * 0.16f, s * 0.16f)
+            drawRoundRect(whiteShell, Offset(bodyL, bodyT), Size(bodyW, bodyH), bodyR)
+            drawRoundRect(ZzzBorderHard, Offset(bodyL, bodyT), Size(bodyW, bodyH), bodyR, Stroke(outline))
+
+            // 5. 大圆滚头部
+            val headL = ox + s * 0.21f
+            val headT = oy + s * 0.22f
+            val headW = s * 0.58f
+            val headH = s * 0.39f
+            val headR = CornerRadius(s * 0.18f, s * 0.18f)
+            drawRoundRect(whiteShell, Offset(headL, headT), Size(headW, headH), headR)
+            drawRoundRect(ZzzBorderHard, Offset(headL, headT), Size(headW, headH), headR, Stroke(outline))
+
+            // 6. 01 号活力橙围脖 + 飘带 + 01 铭牌
+            rotate(12f, pivot = Offset(ox + s * 0.62f, oy + s * 0.62f)) {
+                val tailR = CornerRadius(s * 0.04f, s * 0.04f)
+                drawRoundRect(ZzzSignalOrange, Offset(ox + s * 0.57f, oy + s * 0.58f), Size(s * 0.13f, s * 0.18f), tailR)
+                drawRoundRect(ZzzBorderHard, Offset(ox + s * 0.57f, oy + s * 0.58f), Size(s * 0.13f, s * 0.18f), tailR, Stroke(outline))
+            }
+            val scarfL = ox + s * 0.24f
+            val scarfT = oy + s * 0.54f
+            val scarfW = s * 0.52f
+            val scarfH = s * 0.11f
+            val scarfR = CornerRadius(scarfH * 0.5f, scarfH * 0.5f)
+            drawRoundRect(ZzzSignalOrange, Offset(scarfL, scarfT), Size(scarfW, scarfH), scarfR)
+            drawRoundRect(ZzzBorderHard, Offset(scarfL, scarfT), Size(scarfW, scarfH), scarfR, Stroke(outline))
+
+            // 围脖中央 "01" 黑色小铭牌
+            val tagW = s * 0.16f
+            val tagH = s * 0.085f
+            val tagL = ox + (s - tagW) / 2f
+            val tagT = scarfT + (scarfH - tagH) / 2f
+            drawRoundRect(ZzzCrtScreen, Offset(tagL, tagT), Size(tagW, tagH), CornerRadius(tagH * 0.3f, tagH * 0.3f))
+            val digitStroke = (s * 0.015f).coerceAtLeast(1.dp.toPx())
+            // "0"
+            drawRoundRect(
+                color = ZzzInkWhite,
+                topLeft = Offset(tagL + tagW * 0.20f, tagT + tagH * 0.24f),
+                size = Size(tagW * 0.24f, tagH * 0.52f),
+                cornerRadius = CornerRadius(tagW * 0.10f, tagW * 0.10f),
+                style = Stroke(digitStroke)
+            )
+            // "1"
+            drawLine(
+                color = ZzzAcidGreen,
+                start = Offset(tagL + tagW * 0.68f, tagT + tagH * 0.24f),
+                end = Offset(tagL + tagW * 0.68f, tagT + tagH * 0.76f),
+                strokeWidth = digitStroke,
+                cap = StrokeCap.Round
+            )
+
+            // 7. 弧面纯黑 CRT 电子脸屏 + 动态电子眼
+            drawBangbooFaceScreen(
+                left = ox + s * 0.275f,
+                top = oy + s * 0.27f,
+                width = s * 0.45f,
+                height = s * 0.26f,
+                mood = mood,
+                eyeColor = eyeColor,
+                blink = blink,
+                outline = outline
+            )
+        } else {
+            // 紧凑头像徽标模式（顶栏 & 快捷菜单）
+            drawBangbooEar(
+                pivot = Offset(ox + s * 0.34f, oy + s * 0.27f),
+                earW = s * 0.16f,
+                earH = s * 0.27f,
+                angle = -14f,
+                shellColor = whiteShell,
+                tipColor = ZzzAcidGreen,
+                outline = outline
+            )
+            drawBangbooEar(
+                pivot = Offset(ox + s * 0.66f, oy + s * 0.27f),
+                earW = s * 0.16f,
+                earH = s * 0.27f,
+                angle = 14f,
+                shellColor = whiteShell,
+                tipColor = ZzzSignalOrange,
+                outline = outline
+            )
+            val headL = ox + s * 0.10f
+            val headT = oy + s * 0.23f
+            val headW = s * 0.80f
+            val headH = s * 0.60f
+            val headR = CornerRadius(s * 0.24f, s * 0.24f)
+            drawRoundRect(whiteShell, Offset(headL, headT), Size(headW, headH), headR)
+            drawRoundRect(ZzzBorderHard, Offset(headL, headT), Size(headW, headH), headR, Stroke(outline))
+
+            // 颈部橙色围脖小点缀
+            val scarfL = ox + s * 0.22f
+            val scarfT = oy + s * 0.80f
+            val scarfW = s * 0.56f
+            val scarfH = s * 0.14f
+            val scarfR = CornerRadius(scarfH * 0.5f, scarfH * 0.5f)
+            drawRoundRect(ZzzSignalOrange, Offset(scarfL, scarfT), Size(scarfW, scarfH), scarfR)
+            drawRoundRect(ZzzBorderHard, Offset(scarfL, scarfT), Size(scarfW, scarfH), scarfR, Stroke(outline))
+
+            drawBangbooFaceScreen(
+                left = ox + s * 0.18f,
+                top = oy + s * 0.31f,
+                width = s * 0.64f,
+                height = s * 0.42f,
+                mood = mood,
+                eyeColor = eyeColor,
+                blink = blink,
+                outline = outline
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawBangbooEar(
+    pivot: Offset,
+    earW: Float,
+    earH: Float,
+    angle: Float,
+    shellColor: Color,
+    tipColor: Color,
+    outline: Float
+) {
+    rotate(angle, pivot = pivot) {
+        val left = pivot.x - earW / 2f
+        val top = pivot.y - earH
+        val r = CornerRadius(earW * 0.48f, earW * 0.48f)
+        drawRoundRect(shellColor, Offset(left, top), Size(earW, earH + outline), r)
+        drawRoundRect(ZzzBorderHard, Offset(left, top), Size(earW, earH + outline), r, Stroke(outline))
+        // 内凹暗槽与发光耳尖灯
+        val slotW = earW * 0.34f
+        val slotH = earH * 0.46f
+        drawRoundRect(
+            color = ZzzCrtScreen,
+            topLeft = Offset(pivot.x - slotW / 2f, top + earH * 0.26f),
+            size = Size(slotW, slotH),
+            cornerRadius = CornerRadius(slotW * 0.5f, slotW * 0.5f)
+        )
+        drawCircle(
+            color = tipColor,
+            radius = (earW * 0.18f).coerceAtLeast(1.2.dp.toPx()),
+            center = Offset(pivot.x, top + earH * 0.14f)
+        )
+    }
+}
+
+private fun DrawScope.drawBangbooFaceScreen(
+    left: Float,
+    top: Float,
+    width: Float,
+    height: Float,
+    mood: ZzzBangbooMood,
+    eyeColor: Color,
+    blink: Float,
+    outline: Float
+) {
+    val screenR = CornerRadius(height * 0.38f, height * 0.38f)
+    drawRoundRect(ZzzCrtScreen, Offset(left, top), Size(width, height), screenR)
+    drawRoundRect(ZzzBorderMetal, Offset(left, top), Size(width, height), screenR, Stroke(outline * 0.75f))
+
+    // 左上角玻璃微反光
+    drawCircle(
+        color = Color.White.copy(alpha = 0.35f),
+        radius = (width * 0.045f).coerceAtLeast(1.dp.toPx()),
+        center = Offset(left + width * 0.13f, top + height * 0.22f)
+    )
+
+    val eyeStroke = (width * 0.085f).coerceAtLeast(1.4.dp.toPx())
+    val cy = top + height * 0.50f
+    val halfEyeH = height * 0.14f * blink
+
+    when (mood) {
+        ZzzBangbooMood.HAPPY -> {
+            val leftEye = Path().apply {
+                moveTo(left + width * 0.20f, cy + halfEyeH)
+                lineTo(left + width * 0.31f, cy - halfEyeH)
+                lineTo(left + width * 0.42f, cy + halfEyeH)
+            }
+            val rightEye = Path().apply {
+                moveTo(left + width * 0.58f, cy + halfEyeH)
+                lineTo(left + width * 0.69f, cy - halfEyeH)
+                lineTo(left + width * 0.80f, cy + halfEyeH)
+            }
+            drawPath(leftEye, eyeColor, style = Stroke(eyeStroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(rightEye, eyeColor, style = Stroke(eyeStroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            // 微笑弧线
+            val smile = Path().apply {
+                moveTo(left + width * 0.43f, top + height * 0.74f)
+                quadraticTo(left + width * 0.50f, top + height * 0.84f, left + width * 0.57f, top + height * 0.74f)
+            }
+            drawPath(smile, eyeColor, style = Stroke(eyeStroke * 0.7f, cap = StrokeCap.Round))
+        }
+        ZzzBangbooMood.ALERT -> {
+            val eyeW = width * 0.14f
+            val eyeH = (height * 0.34f * blink).coerceAtLeast(eyeStroke)
+            val eyeR = CornerRadius(eyeW * 0.5f, eyeW * 0.5f)
+            drawRoundRect(
+                color = eyeColor,
+                topLeft = Offset(left + width * 0.24f, cy - eyeH / 2f),
+                size = Size(eyeW, eyeH),
+                cornerRadius = eyeR
+            )
+            drawRoundRect(
+                color = eyeColor,
+                topLeft = Offset(left + width * 0.62f, cy - eyeH / 2f),
+                size = Size(eyeW, eyeH),
+                cornerRadius = eyeR
+            )
+            if (blink > 0.5f) {
+                val dotR = (width * 0.03f).coerceAtLeast(0.8.dp.toPx())
+                drawCircle(Color.White, dotR, Offset(left + width * 0.29f, cy - eyeH * 0.22f))
+                drawCircle(Color.White, dotR, Offset(left + width * 0.67f, cy - eyeH * 0.22f))
+            }
+        }
+        ZzzBangbooMood.WORRIED -> {
+            val leftEye = Path().apply {
+                moveTo(left + width * 0.22f, cy - halfEyeH)
+                lineTo(left + width * 0.38f, cy)
+                lineTo(left + width * 0.22f, cy + halfEyeH)
+            }
+            val rightEye = Path().apply {
+                moveTo(left + width * 0.78f, cy - halfEyeH)
+                lineTo(left + width * 0.62f, cy)
+                lineTo(left + width * 0.78f, cy + halfEyeH)
+            }
+            drawPath(leftEye, eyeColor, style = Stroke(eyeStroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(rightEye, eyeColor, style = Stroke(eyeStroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            // 波浪小嘴
+            val wave = Path().apply {
+                moveTo(left + width * 0.40f, top + height * 0.78f)
+                lineTo(left + width * 0.46f, top + height * 0.72f)
+                lineTo(left + width * 0.54f, top + height * 0.78f)
+                lineTo(left + width * 0.60f, top + height * 0.72f)
+            }
+            drawPath(wave, eyeColor, style = Stroke(eyeStroke * 0.68f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+    }
+}
+
+/** 绝区零「邦布电子眼」头像徽标（委派给 ZzzBangbooMascot）。 */
 @Composable
 internal fun ZzzBangbooIcon(
     modifier: Modifier = Modifier,
-    eyeColor: Color = ZzzAcidGreen
+    eyeColor: Color = ZzzAcidGreen,
+    mood: ZzzBangbooMood = ZzzBangbooMood.HAPPY
 ) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val stroke = (w * 0.08f).coerceAtLeast(1.5.dp.toPx())
+    ZzzBangbooMascot(
+        modifier = modifier,
+        mood = mood,
+        showBody = false,
+        eyeColorOverride = if (eyeColor == ZzzAcidGreen) null else eyeColor
+    )
+}
 
-        // 兔耳双天线
-        drawLine(
-            color = ZzzBorderBright,
-            start = Offset(w * 0.36f, h * 0.25f),
-            end = Offset(w * 0.24f, h * 0.06f),
-            strokeWidth = stroke,
-            cap = StrokeCap.Round
+/** 邦布互动对话气泡胶囊。 */
+@Composable
+internal fun ZzzBangbooSpeechPill(
+    text: String,
+    mood: ZzzBangbooMood = ZzzBangbooMood.HAPPY,
+    onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val border = when (mood) {
+        ZzzBangbooMood.HAPPY -> ZzzBorderMetal
+        ZzzBangbooMood.ALERT -> ZzzCyan.copy(alpha = 0.65f)
+        ZzzBangbooMood.WORRIED -> ZzzSignalOrange.copy(alpha = 0.8f)
+    }
+    Row(
+        modifier = modifier
+            .clip(ZzzPillShape)
+            .background(ZzzCrtScreen)
+            .border(1.2.dp, border, ZzzPillShape)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(start = 6.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        ZzzBangbooMascot(
+            modifier = Modifier.size(28.dp),
+            mood = mood,
+            showBody = true
         )
-        drawLine(
-            color = ZzzBorderBright,
-            start = Offset(w * 0.64f, h * 0.25f),
-            end = Offset(w * 0.76f, h * 0.06f),
-            strokeWidth = stroke,
-            cap = StrokeCap.Round
+        Text(
+            text = "嗯呢·",
+            style = ZzzMonoTagStyle.copy(fontSize = 10.sp),
+            color = if (mood == ZzzBangbooMood.WORRIED) ZzzSignalOrange else ZzzAcidGreen
         )
-        drawCircle(eyeColor, radius = stroke * 0.7f, center = Offset(w * 0.24f, h * 0.06f))
-        drawCircle(ZzzSignalOrange, radius = stroke * 0.7f, center = Offset(w * 0.76f, h * 0.06f))
-
-        // 小电视机壳
-        val bodyTop = h * 0.24f
-        val bodyH = h * 0.70f
-        val bodyW = w * 0.88f
-        val bodyLeft = (w - bodyW) / 2f
-        val radius = CornerRadius(w * 0.20f, w * 0.20f)
-        drawRoundRect(
-            color = ZzzCrtScreen,
-            topLeft = Offset(bodyLeft, bodyTop),
-            size = Size(bodyW, bodyH),
-            cornerRadius = radius
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = ZzzInkWhite,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
         )
-        drawRoundRect(
-            color = ZzzBorderBright,
-            topLeft = Offset(bodyLeft, bodyTop),
-            size = Size(bodyW, bodyH),
-            cornerRadius = radius,
-            style = Stroke(width = stroke * 0.85f)
-        )
-
-        // 两只发光 ^ ^ 电子眼
-        val eyeStroke = stroke * 1.05f
-        val eyeY = bodyTop + bodyH * 0.56f
-        val eyePeak = bodyTop + bodyH * 0.38f
-        val leftEyePath = Path().apply {
-            moveTo(bodyLeft + bodyW * 0.20f, eyeY)
-            lineTo(bodyLeft + bodyW * 0.31f, eyePeak)
-            lineTo(bodyLeft + bodyW * 0.42f, eyeY)
+        if (onClick != null) {
+            Text(
+                text = "▸",
+                style = ZzzMonoTagStyle.copy(fontSize = 10.sp),
+                color = ZzzInkMuted
+            )
         }
-        val rightEyePath = Path().apply {
-            moveTo(bodyLeft + bodyW * 0.58f, eyeY)
-            lineTo(bodyLeft + bodyW * 0.69f, eyePeak)
-            lineTo(bodyLeft + bodyW * 0.80f, eyeY)
-        }
-        drawPath(
-            leftEyePath,
-            color = eyeColor,
-            style = Stroke(width = eyeStroke, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
-        drawPath(
-            rightEyePath,
-            color = eyeColor,
-            style = Stroke(width = eyeStroke, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
     }
 }
 
@@ -248,7 +587,7 @@ internal fun ZzzRecPill(
     }
 }
 
-/** 绝区零 CRT 空信号终端态（非 ZZZ 主题保持简洁居中文字）。 */
+/** 绝区零 CRT 空信号终端态（配备完整 01 号邦布，非 ZZZ 主题保持简洁居中文字）。 */
 @Composable
 internal fun ZzzEmptyState(
     text: String,
@@ -275,11 +614,15 @@ internal fun ZzzEmptyState(
             .zzzCrtScanlines()
             .zzzHardwareBorder(ZzzPanelShape)
             .zzzViewfinderCorners(color = ZzzBorderBright)
-            .padding(horizontal = 20.dp, vertical = 22.dp),
+            .padding(horizontal = 20.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        ZzzBangbooIcon(modifier = Modifier.size(44.dp))
+        ZzzBangbooMascot(
+            modifier = Modifier.size(72.dp),
+            mood = ZzzBangbooMood.ALERT,
+            showBody = true
+        )
         Box(
             modifier = Modifier
                 .clip(ZzzPillShape)
@@ -288,7 +631,7 @@ internal fun ZzzEmptyState(
                 .padding(horizontal = 10.dp, vertical = 3.dp)
         ) {
             Text(
-                text = "NO SIGNAL // 空信号",
+                text = "BANG-BOO 01 // NO SIGNAL",
                 style = ZzzMonoTagStyle.copy(fontSize = 10.sp),
                 color = ZzzAcidGreen
             )

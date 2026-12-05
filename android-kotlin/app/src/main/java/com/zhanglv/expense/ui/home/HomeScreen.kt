@@ -1,10 +1,16 @@
 package com.zhanglv.expense.ui.home
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +60,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -62,21 +69,31 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zhanglv.expense.R
@@ -87,7 +104,9 @@ import com.zhanglv.expense.ui.theme.AppThemeStyle
 import com.zhanglv.expense.ui.theme.LedgerSectionLabel
 import com.zhanglv.expense.ui.theme.LedgerTextField
 import com.zhanglv.expense.ui.theme.LocalAppThemeStyle
-import com.zhanglv.expense.ui.theme.ZzzBangbooIcon
+import com.zhanglv.expense.ui.theme.ZzzBangbooMascot
+import com.zhanglv.expense.ui.theme.ZzzBangbooMood
+import com.zhanglv.expense.ui.theme.ZzzBangbooSpeechPill
 import com.zhanglv.expense.ui.theme.ZzzCircleIconButton
 import com.zhanglv.expense.ui.theme.ZzzDisplayStyle
 import com.zhanglv.expense.ui.theme.ZzzEmptyState
@@ -140,12 +159,15 @@ fun HomeScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (zzz) Modifier.zzzWallpaper() else Modifier)
+                .then(if (zzz && !showLedger) Modifier.zzzWallpaper() else Modifier)
                 .padding(padding)
                 .consumeWindowInsets(padding)
                 .imePadding(),
             contentAlignment = Alignment.TopCenter
         ) {
+            if (zzz && showLedger) {
+                ZzzVoidHunterBackdrop(Modifier.matchParentSize())
+            }
             LazyColumn(
                 state = if (showLedger) ledgerListState else homeListState,
                 modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth().fillMaxHeight(),
@@ -155,17 +177,12 @@ fun HomeScreen(
                 if (showLedger) {
                     item(key = "ledger-month") {
                         if (zzz) {
-                            Box(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                ZzzMonthPill(
-                                    text = "${state.year}年${state.month}月",
-                                    canGoNext = canGoNext,
-                                    onPrevious = viewModel::previousMonth,
-                                    onNext = viewModel::nextMonth
-                                )
-                            }
+                            ZzzVoidHunterLedgerHeader(
+                                monthText = "${state.year}年${state.month}月",
+                                canGoNext = canGoNext,
+                                onPrevious = viewModel::previousMonth,
+                                onNext = viewModel::nextMonth
+                            )
                         } else {
                             MonthPicker(
                                 text = "${state.year}年${state.month}月",
@@ -231,11 +248,122 @@ fun HomeScreen(
                 state.days.forEach { day ->
                     item(key = "day-${day.date}") { DayHeader(day) }
                     items(day.records, key = { "tx-${it.id}" }) { record ->
-                        RecordRow(record, onClick = { onEditRecord(record.id) })
+                        RecordRow(
+                            record = record,
+                            translucent = zzz && showLedger,
+                            onClick = { onEditRecord(record.id) }
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+/** 账单页背景：最新虚狩「挽昼（Sunbringer）」三位一体透明立绘 + 斜纹暗调背景 + 渐变遮罩 + 扫描线。 */
+@Composable
+private fun ZzzVoidHunterBackdrop(modifier: Modifier = Modifier) {
+    Box(modifier.zzzWallpaper()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            ZzzCyan.copy(alpha = 0.14f),
+                            ZzzSignalOrange.copy(alpha = 0.05f),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
+        Image(
+            painter = painterResource(R.drawable.zzz_void_hunter_sunbringer),
+            contentDescription = null,
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .padding(top = 6.dp),
+            contentScale = ContentScale.FillWidth,
+            alignment = Alignment.TopCenter
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to Color.Transparent,
+                        0.32f to ZzzBgDeep.copy(alpha = 0.12f),
+                        0.60f to ZzzBgDeep.copy(alpha = 0.68f),
+                        0.86f to ZzzBgDeep.copy(alpha = 0.92f),
+                        1.0f to ZzzBgDeep
+                    )
+                )
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .zzzCrtScanlines(lineColor = Color.Black.copy(alpha = 0.10f), step = 4.dp)
+        )
+    }
+}
+
+/** 账单页顶部的角色透视窗 + 虚狩「挽昼」铭牌 + 月份切换胶囊。 */
+@Composable
+private fun ZzzVoidHunterLedgerHeader(
+    monthText: String,
+    canGoNext: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(176.dp)
+                .zzzViewfinderCorners(color = ZzzBorderBright.copy(alpha = 0.7f), inset = 4.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(6.dp)
+                    .clip(ZzzTagShape)
+                    .background(ZzzCrtScreen.copy(alpha = 0.84f))
+                    .border(1.dp, ZzzBorderMetal, ZzzTagShape)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    Modifier
+                        .width(3.dp)
+                        .height(22.dp)
+                        .background(ZzzCyan, RoundedCornerShape(2.dp))
+                )
+                Column {
+                    Text(
+                        text = "VOID HUNTER // 虚狩",
+                        style = ZzzMonoTagStyle.copy(fontSize = 9.sp),
+                        color = ZzzAcidGreen
+                    )
+                    Text(
+                        text = "挽昼 · SUNBRINGER",
+                        style = ZzzItalicDisplayStyle.copy(fontSize = 13.sp, shadow = ZzzTitleShadow),
+                        color = ZzzInkWhite
+                    )
+                }
+            }
+        }
+        ZzzMonthPill(
+            text = monthText,
+            canGoNext = canGoNext,
+            onPrevious = onPrevious,
+            onNext = onNext
+        )
     }
 }
 
@@ -272,7 +400,11 @@ private fun HomeHeader(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    ZzzBangbooIcon(modifier = Modifier.size(30.dp))
+                    ZzzBangbooMascot(
+                        modifier = Modifier.size(32.dp),
+                        mood = ZzzBangbooMood.HAPPY,
+                        showBody = false
+                    )
                     Text(
                         text = stringResource(R.string.app_name),
                         style = ZzzItalicDisplayStyle.copy(fontSize = 24.sp, shadow = ZzzTitleShadow),
@@ -292,45 +424,47 @@ private fun HomeHeader(
             }
             Box {
                 if (zzz) {
-                    ZzzCircleIconButton(onClick = { menuExpanded = true }) {
-                        Icon(
-                            Icons.Default.MoreVert,
-                            contentDescription = "更多",
-                            tint = ZzzInkWhite,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                    ZzzThreeDotMenuButton(
+                        expanded = menuExpanded,
+                        onClick = { menuExpanded = !menuExpanded }
+                    )
+                    ZzzQuickMenuPopup(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                        onManageCategories = onManageCategories,
+                        onOpenBackup = onOpenBackup,
+                        onOpenTheme = onOpenTheme
+                    )
                 } else {
                     IconButton(onClick = { menuExpanded = true }) {
                         Icon(Icons.Default.MoreVert, contentDescription = "更多", tint = theme.text)
                     }
-                }
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false },
-                    containerColor = if (zzz) ZzzSurfaceHigh else MaterialTheme.colorScheme.surfaceContainer
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("分类管理") },
-                        onClick = {
-                            menuExpanded = false
-                            onManageCategories()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("备份与恢复") },
-                        onClick = {
-                            menuExpanded = false
-                            onOpenBackup()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("主题风格") },
-                        onClick = {
-                            menuExpanded = false
-                            onOpenTheme()
-                        }
-                    )
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("分类管理") },
+                            onClick = {
+                                menuExpanded = false
+                                onManageCategories()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("备份与恢复") },
+                            onClick = {
+                                menuExpanded = false
+                                onOpenBackup()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("主题风格") },
+                            onClick = {
+                                menuExpanded = false
+                                onOpenTheme()
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -349,6 +483,343 @@ private fun HomeHeader(
         } else if (theme == AppThemeStyle.ARKNIGHTS) {
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = theme.outline)
         }
+    }
+}
+
+/** 绝区零风格右上角三点按钮：斜角硬件框 + 撞色三点指示，展开态切换为流动荧绿胶囊。 */
+@Composable
+private fun ZzzThreeDotMenuButton(
+    expanded: Boolean,
+    onClick: () -> Unit
+) {
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.92f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "zzz menu btn scale"
+    )
+    val stripePhase = if (expanded) rememberZzzStripePhase() else 0f
+
+    Box(
+        modifier = Modifier
+            .size(width = 44.dp, height = 38.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .zzzHardShadow(ZzzTagShape, 2.dp)
+            .clip(ZzzTagShape)
+            .background(if (expanded) ZzzAcidGreen else ZzzSurfaceHigh)
+            .then(
+                if (expanded) {
+                    Modifier.zzzDiagonalStripes(
+                        stripeColor = ZzzAcidGreenStripe,
+                        spacing = 8.dp,
+                        strokeWidth = 3.dp,
+                        phase = stripePhase
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .zzzHardwareBorder(
+                shape = ZzzTagShape,
+                outerColor = ZzzBorderHard,
+                innerColor = if (expanded) ZzzBorderHard else ZzzBorderMetal,
+                outerWidth = 2.dp,
+                innerWidth = 1.2.dp
+            )
+            .clickable(
+                interactionSource = interactions,
+                indication = null,
+                role = Role.Button,
+                onClickLabel = "更多",
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            val dotColors = if (expanded) {
+                listOf(ZzzBorderHard, ZzzBorderHard, ZzzBorderHard)
+            } else {
+                listOf(ZzzAcidGreen, ZzzInkWhite, ZzzSignalOrange)
+            }
+            dotColors.forEachIndexed { index, color ->
+                val xShift = when (index) {
+                    0 -> (-2).dp
+                    2 -> 2.dp
+                    else -> 0.dp
+                }
+                Box(
+                    Modifier
+                        .offset(x = xShift)
+                        .size(4.5.dp)
+                        .background(color, CircleShape)
+                )
+            }
+        }
+    }
+}
+
+/** 绝区零风快捷终端弹窗（替代原生 DropdownMenu）。 */
+@Composable
+private fun ZzzQuickMenuPopup(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    onManageCategories: () -> Unit,
+    onOpenBackup: () -> Unit,
+    onOpenTheme: () -> Unit
+) {
+    if (!expanded) return
+    val offsetY = with(LocalDensity.current) { 46.dp.roundToPx() }
+    Popup(
+        alignment = Alignment.TopEnd,
+        offset = IntOffset(0, offsetY),
+        onDismissRequest = onDismissRequest,
+        properties = PopupProperties(focusable = true)
+    ) {
+        Column(
+            modifier = Modifier
+                .width(250.dp)
+                .zzzHardShadow(ZzzPanelShape, 5.dp)
+                .clip(ZzzPanelShape)
+                .background(ZzzSurface)
+                .zzzHardwareBorder(
+                    shape = ZzzPanelShape,
+                    outerColor = ZzzBorderHard,
+                    innerColor = ZzzBorderMetal,
+                    outerWidth = 2.5.dp,
+                    innerWidth = 1.2.dp
+                )
+        ) {
+            // 菜单顶栏
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ZzzSurfaceHigh)
+                    .zzzDiagonalStripes(
+                        stripeColor = Color.White.copy(alpha = 0.045f),
+                        spacing = 10.dp,
+                        strokeWidth = 3.dp
+                    )
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ZzzBangbooMascot(
+                    modifier = Modifier.size(28.dp),
+                    mood = ZzzBangbooMood.HAPPY,
+                    showBody = false
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "快捷菜单",
+                        style = ZzzItalicDisplayStyle.copy(fontSize = 15.sp, shadow = ZzzTitleShadow),
+                        color = ZzzInkWhite
+                    )
+                    Text(
+                        text = "QUICK MENU // 01",
+                        style = ZzzMonoTagStyle.copy(fontSize = 8.sp),
+                        color = ZzzInkMuted
+                    )
+                }
+                ZzzRecPill(label = "SYS", dotColor = ZzzAcidGreen)
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .background(ZzzBorderMuted)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.width(40.dp).height(2.dp).background(ZzzAcidGreen))
+                    Box(Modifier.width(14.dp).height(2.dp).background(ZzzSignalOrange))
+                }
+            }
+
+            // 3 个绝区零机能菜单项
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ZzzMenuActionRow(
+                    index = "01",
+                    title = "分类管理",
+                    subtitle = "TAGS // 收支分类",
+                    accent = ZzzAcidGreen,
+                    iconType = 0,
+                    onClick = {
+                        onDismissRequest()
+                        onManageCategories()
+                    }
+                )
+                ZzzMenuActionRow(
+                    index = "02",
+                    title = "备份与恢复",
+                    subtitle = "ARCHIVE // 账本快照",
+                    accent = ZzzSignalOrange,
+                    iconType = 1,
+                    onClick = {
+                        onDismissRequest()
+                        onOpenBackup()
+                    }
+                )
+                ZzzMenuActionRow(
+                    index = "03",
+                    title = "主题风格",
+                    subtitle = "THEME // 界面换肤",
+                    accent = ZzzCyan,
+                    iconType = 2,
+                    onClick = {
+                        onDismissRequest()
+                        onOpenTheme()
+                    }
+                )
+            }
+
+            // 菜单底注条
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ZzzCrtScreen)
+                    .zzzDiagonalStripes(
+                        stripeColor = Color.White.copy(alpha = 0.03f),
+                        spacing = 8.dp,
+                        strokeWidth = 2.dp
+                    )
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "NEW ERIDU · 01",
+                    style = ZzzMonoTagStyle.copy(fontSize = 8.sp),
+                    color = ZzzInkMuted
+                )
+                Text(
+                    text = "INTER-KNOT",
+                    style = ZzzMonoTagStyle.copy(fontSize = 8.sp),
+                    color = ZzzAcidGreen
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ZzzMenuActionRow(
+    index: String,
+    title: String,
+    subtitle: String,
+    accent: Color,
+    iconType: Int,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(ZzzSlotShape)
+            .background(ZzzCrtScreen)
+            .border(1.dp, ZzzBorderMetal, ZzzSlotShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Box(
+            Modifier
+                .width(4.dp)
+                .height(30.dp)
+                .background(accent, RoundedCornerShape(2.dp))
+        )
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(ZzzSurfaceHigh)
+                .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(8.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(Modifier.size(16.dp)) {
+                val sw = 1.6.dp.toPx()
+                when (iconType) {
+                    0 -> {
+                        // 标签几何符号
+                        drawRoundRect(
+                            color = accent,
+                            topLeft = Offset(size.width * 0.14f, size.height * 0.22f),
+                            size = Size(size.width * 0.72f, size.height * 0.56f),
+                            cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+                            style = Stroke(sw)
+                        )
+                        drawCircle(accent, 1.5.dp.toPx(), Offset(size.width * 0.34f, size.height * 0.5f))
+                        drawLine(
+                            accent,
+                            Offset(size.width * 0.52f, size.height * 0.5f),
+                            Offset(size.width * 0.72f, size.height * 0.5f),
+                            strokeWidth = sw,
+                            cap = StrokeCap.Round
+                        )
+                    }
+                    1 -> {
+                        // 录像带/磁盘存档符号
+                        drawRoundRect(
+                            color = accent,
+                            topLeft = Offset(size.width * 0.14f, size.height * 0.22f),
+                            size = Size(size.width * 0.72f, size.height * 0.56f),
+                            cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()),
+                            style = Stroke(sw)
+                        )
+                        drawCircle(accent, 2.dp.toPx(), Offset(size.width * 0.36f, size.height * 0.5f), style = Stroke(sw * 0.85f))
+                        drawCircle(accent, 2.dp.toPx(), Offset(size.width * 0.64f, size.height * 0.5f), style = Stroke(sw * 0.85f))
+                    }
+                    else -> {
+                        // 棱镜/皮肤色块符号
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        drawCircle(accent, size.minDimension * 0.36f, Offset(cx, cy), style = Stroke(sw))
+                        drawCircle(accent, size.minDimension * 0.15f, Offset(cx, cy))
+                    }
+                }
+            }
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text(
+                    text = index,
+                    style = ZzzMonoTagStyle.copy(fontSize = 10.sp),
+                    color = accent
+                )
+                Text(
+                    text = title,
+                    style = ZzzItalicDisplayStyle.copy(fontSize = 14.sp),
+                    color = ZzzInkWhite,
+                    maxLines = 1
+                )
+            }
+            Text(
+                text = subtitle,
+                style = ZzzMonoTagStyle.copy(fontSize = 8.5.sp),
+                color = ZzzInkMuted,
+                maxLines = 1
+            )
+        }
+        Text(
+            text = "»",
+            style = ZzzItalicDisplayStyle.copy(fontSize = 16.sp),
+            color = accent
+        )
     }
 }
 
@@ -528,17 +999,22 @@ private fun DayHeader(day: DayGroup) {
 }
 
 @Composable
-private fun RecordRow(record: TransactionRecord, onClick: () -> Unit) {
+private fun RecordRow(
+    record: TransactionRecord,
+    translucent: Boolean = false,
+    onClick: () -> Unit
+) {
     val theme = LocalAppThemeStyle.current
     val zzz = theme == AppThemeStyle.ZENLESS
     val income = record.type == TxType.INCOME
     if (zzz) {
         val barColor = if (income) ZzzAcidGreen else ZzzSignalOrange
+        val rowBg = if (translucent) ZzzSurface.copy(alpha = 0.84f) else ZzzSurface
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(ZzzSlotShape)
-                .background(ZzzSurface)
+                .background(rowBg)
                 .zzzHardwareBorder(
                     shape = ZzzSlotShape,
                     outerColor = ZzzBorderHard,
@@ -842,6 +1318,21 @@ private fun ZzzAssetCard(
         else -> 42.sp
     }
     val pulse = rememberZzzPulseAlpha()
+    var tipIndex by rememberSaveable { mutableIntStateOf(0) }
+    val bangbooTips = if (balanceNegative) {
+        listOf(
+            "本月支出已超收入，注意节流！",
+            "打开「统计」看看主要花销去向",
+            "伊埃斯会陪你一起控制预算"
+        )
+    } else {
+        listOf(
+            "本月结余健康，继续保持！",
+            "点击下方「记一笔」快速入账",
+            "去「账单」看看挽昼小姐吧~"
+        )
+    }
+    val bangbooMood = if (balanceNegative) ZzzBangbooMood.WORRIED else ZzzBangbooMood.HAPPY
 
     Column(
         modifier = Modifier
@@ -1013,6 +1504,14 @@ private fun ZzzAssetCard(
                     modifier = Modifier.weight(1f)
                 )
             }
+
+            // 01 号邦布互动小助手
+            ZzzBangbooSpeechPill(
+                text = bangbooTips[tipIndex % bangbooTips.size],
+                mood = bangbooMood,
+                onClick = { tipIndex++ },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }

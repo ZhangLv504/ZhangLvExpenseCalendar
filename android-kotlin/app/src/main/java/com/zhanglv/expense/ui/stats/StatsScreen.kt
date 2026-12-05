@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -71,6 +72,8 @@ import com.zhanglv.expense.ui.theme.LedgerPanel
 import com.zhanglv.expense.ui.theme.LedgerSectionLabel
 import com.zhanglv.expense.ui.theme.LedgerTextField
 import com.zhanglv.expense.ui.theme.LedgerTopBar
+import com.zhanglv.expense.ui.theme.ZzzBangbooMascot
+import com.zhanglv.expense.ui.theme.ZzzBangbooMood
 import com.zhanglv.expense.ui.theme.ZzzEmptyState
 import com.zhanglv.expense.ui.theme.ZzzItalicDisplayStyle
 import com.zhanglv.expense.ui.theme.ZzzMonoTagStyle
@@ -456,16 +459,35 @@ private fun BudgetCard(
                     )
                 }
             }
-            Text(
-                text = state.budgetHint,
-                style = MaterialTheme.typography.bodySmall,
-                color = when {
-                    state.budgetOver && isZzzTheme -> ZzzAlertRed
-                    state.budgetOver -> MaterialTheme.colorScheme.error
-                    isZzzTheme -> ZzzInkMuted
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+            if (isZzzTheme) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ZzzBangbooMascot(
+                        modifier = Modifier.size(32.dp),
+                        mood = if (state.budgetOver) ZzzBangbooMood.WORRIED else ZzzBangbooMood.HAPPY,
+                        showBody = true
+                    )
+                    Text(
+                        text = state.budgetHint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (state.budgetOver) ZzzAlertRed else ZzzInkMuted,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
-            )
+            } else {
+                Text(
+                    text = state.budgetHint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (state.budgetOver) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LedgerOutlineButton(onClick = onEdit) { Text(if (state.budgetSet) "修改预算" else "设置预算") }
                 if (state.budgetSet) {
