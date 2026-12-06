@@ -14,7 +14,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         BudgetEntity::class,
         AssetEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class LedgerDatabase : RoomDatabase() {
@@ -55,7 +55,7 @@ abstract class LedgerDatabase : RoomDatabase() {
 
         fun build(context: Context): LedgerDatabase =
             Room.databaseBuilder(context, LedgerDatabase::class.java, DB_NAME)
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)
@@ -64,7 +64,16 @@ abstract class LedgerDatabase : RoomDatabase() {
                 })
                 .build()
 
-        /** 仅在库首次创建时执行一次，播种内置分类（幂等由 onCreate 语义保证）。 */
+        /** v2 → v3：私密记录增加类型（0 资产 / 1 负债），既有记录一律视为资产。 */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `assets` ADD COLUMN `kind` INTEGER NOT NULL DEFAULT 0"
+                )
+            }
+        }
+
+        /** 内置分类仅在库首次创建时播种。 */
         private fun seedBuiltinCategories(db: SupportSQLiteDatabase) {
             val statement = db.compileStatement(
                 "INSERT INTO categories (type, name, builtin, sort_order) VALUES (?, ?, 1, ?)"

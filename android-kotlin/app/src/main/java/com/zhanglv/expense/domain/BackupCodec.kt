@@ -5,14 +5,15 @@ import org.json.JSONObject
 import java.time.LocalDate
 
 /**
- * 备份编解码（当前 schema=2，generator=kotlin）。
- * schema=2 在 schema=1 基础上增加私密资产；读取时仍兼容 schema=1 的旧备份（资产视为空）。
+ * 备份编解码（当前 schema=3，generator=kotlin）。
+ * schema=2 增加私密资产，schema=3 增加私密记录类型（资产/负债）；
+ * 读取时兼容 schema=1（无私密数据）与 schema=2（全部视为资产）。
  * 严格校验：格式标识、版本、字段范围、引用关系任一不合法即整体失败，不产生部分导入。
  */
 object BackupCodec {
 
     const val FORMAT = "zhanglv-expense-backup"
-    const val SCHEMA = 2
+    const val SCHEMA = 3
     private const val MIN_SCHEMA = 1
     const val GENERATOR = "kotlin"
 
@@ -77,6 +78,7 @@ object BackupCodec {
                     .put("note", item.note)
                     .put("createdMs", item.createdMs)
                     .put("updatedMs", item.updatedMs)
+                    .put("kind", item.kind)
             )
         }
         root.put("assets", assets)
@@ -192,7 +194,14 @@ object BackupCodec {
                 val createdMs = longValue(item, "createdMs", "资产创建时间")
                 val updatedMs = longValue(item, "updatedMs", "资产更新时间")
                 if (createdMs <= 0 || updatedMs <= 0) fail("资产时间不合法")
-                assets += BackupAsset(id, label, amount, note, createdMs, updatedMs)
+                val kind = if (schema >= 3) {
+                    intValue(item, "kind", "记录类型").also {
+                        if (it != 0 && it != 1) fail("记录类型不合法")
+                    }
+                } else {
+                    0
+                }
+                assets += BackupAsset(id, label, amount, note, createdMs, updatedMs, kind)
             }
         }
 

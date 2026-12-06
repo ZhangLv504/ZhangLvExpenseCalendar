@@ -29,14 +29,16 @@ data class BackupBudget(
     val amountCents: Long
 )
 
-/** 备份文件中的私密资产记录（schema >= 2），金额单位：分。 */
+/** 备份文件中的私密记录（schema >= 2；kind 自 schema 3 起），金额单位：分。 */
 data class BackupAsset(
     val id: Long,
     val label: String,
     val amountCents: Long,
     val note: String,
     val createdMs: Long,
-    val updatedMs: Long
+    val updatedMs: Long,
+    /** 0 资产 / 1 负债；旧备份缺省为资产。 */
+    val kind: Int = 0
 )
 
 data class BackupData(

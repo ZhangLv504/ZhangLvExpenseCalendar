@@ -1,6 +1,7 @@
 package com.zhanglv.expense.data
 
 import androidx.room.withTransaction
+import com.zhanglv.expense.domain.AssetKind
 import com.zhanglv.expense.domain.AssetRecord
 import com.zhanglv.expense.domain.CategoryRecord
 import com.zhanglv.expense.domain.CategoryStat
@@ -224,17 +225,21 @@ class LedgerRepository(
 
     // ---- 私密资产（私密模式） ----
 
-    /** 私密资产列表，金额单位：分。 */
+    /** 私密记录列表，金额单位：分。 */
     fun observeAssets(): Flow<List<AssetRecord>> =
         assetDao.observeAll().map { rows -> rows.map { it.toRecord() } }
 
-    /** 新增资产；名称为空或金额为负时拒绝。 */
-    suspend fun addAsset(label: String, amountCents: Long, note: String) {
+    /** 最近一次私密记录更新时间（毫秒）；没有任何记录时为 null。 */
+    fun observeLastPrivateUpdateMs(): Flow<Long?> = assetDao.observeLastUpdatedMs()
+
+    /** 新增资产或负债；名称为空或金额为负时拒绝。 */
+    suspend fun addAsset(kind: AssetKind, label: String, amountCents: Long, note: String) {
         val clean = requireAssetLabel(label)
         requireAssetAmount(amountCents)
         val now = System.currentTimeMillis()
         assetDao.insert(
             AssetEntity(
+                kind = kind.code,
                 label = clean,
                 amountCents = amountCents,
                 note = note.trim(),
@@ -244,13 +249,14 @@ class LedgerRepository(
         )
     }
 
-    /** 按 id 更新资产，保留原始创建时间。 */
-    suspend fun updateAsset(id: Long, label: String, amountCents: Long, note: String) {
+    /** 按 id 更新资产或负债，保留原始创建时间。 */
+    suspend fun updateAsset(id: Long, kind: AssetKind, label: String, amountCents: Long, note: String) {
         val clean = requireAssetLabel(label)
         requireAssetAmount(amountCents)
-        val existing = assetDao.getById(id) ?: throw LedgerException("资产不存在，可能已被删除")
+        val existing = assetDao.getById(id) ?: throw LedgerException("记录不存在，可能已被删除")
         assetDao.update(
             existing.copy(
+                kind = kind.code,
                 label = clean,
                 amountCents = amountCents,
                 note = note.trim(),
@@ -261,7 +267,7 @@ class LedgerRepository(
 
     suspend fun deleteAsset(id: Long) {
         if (assetDao.deleteById(id) == 0) {
-            throw LedgerException("资产不存在，可能已被删除")
+            throw LedgerException("记录不存在，可能已被删除")
         }
     }
 
@@ -290,7 +296,7 @@ class LedgerRepository(
                 BackupBudget(it.year, it.month, it.type, it.amountCents)
             },
             assets = assetDao.getAllOnce().map {
-                BackupAsset(it.id, it.label, it.amountCents, it.note, it.createdMs, it.updatedMs)
+                BackupAsset(it.id, it.label, it.amountCents, it.note, it.createdMs, it.updatedMs, it.kind)
             }
         )
     }
@@ -329,6 +335,7 @@ class LedgerRepository(
                 data.assets.map {
                     AssetEntity(
                         id = it.id,
+                        kind = it.kind,
                         label = it.label,
                         amountCents = it.amountCents,
                         note = it.note,
@@ -346,12 +353,12 @@ class LedgerRepository(
 
     private fun requireAssetLabel(label: String): String {
         val clean = label.trim()
-        if (clean.isEmpty()) throw LedgerException("资产名称不能为空")
+        if (clean.isEmpty()) throw LedgerException("名称不能为空")
         return clean
     }
 
     private fun requireAssetAmount(amountCents: Long) {
-        if (amountCents < 0) throw LedgerException("资产金额不能为负")
+        if (amountCents < 0) throw LedgerException("金额不能为负")
     }
 
     private suspend fun requireCategory(categoryId: Long, type: TxType) {
@@ -389,6 +396,7 @@ private fun CategoryEntity.toRecord(): CategoryRecord = CategoryRecord(
 
 private fun AssetEntity.toRecord(): AssetRecord = AssetRecord(
     id = id,
+    kind = AssetKind.fromCode(kind) ?: AssetKind.ASSET,
     label = label,
     amountCents = amountCents,
     note = note,

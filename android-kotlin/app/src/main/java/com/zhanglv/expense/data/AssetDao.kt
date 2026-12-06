@@ -25,6 +25,9 @@ interface AssetDao {
     @Query("DELETE FROM assets WHERE id = :id")
     suspend fun deleteById(id: Long): Int
 
+    @Query("SELECT MAX(updated_ms) FROM assets")
+    fun observeLastUpdatedMs(): Flow<Long?>
+
     @Query("SELECT * FROM assets ORDER BY id ASC")
     suspend fun getAllOnce(): List<AssetEntity>
 

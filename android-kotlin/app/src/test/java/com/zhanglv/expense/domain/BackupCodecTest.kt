@@ -19,7 +19,8 @@ class BackupCodecTest {
             BackupBudget(2026, 12, 0, 20000)
         ),
         assets = listOf(
-            BackupAsset(1, "银行存款", 5000000, "工资卡", 1765000000000, 1765000000002)
+            BackupAsset(1, "银行存款", 5000000, "工资卡", 1765000000000, 1765000000002, 0),
+            BackupAsset(2, "房贷", 3000000, "", 1765000000003, 1765000000004, 1)
         )
     )
 
@@ -34,9 +35,11 @@ class BackupCodecTest {
         assertEquals(1234L, parsed.transactions[0].amountCents)
         assertEquals("餐饮", parsed.transactions[0].categoryName)
         assertEquals(20000L, parsed.budgets[0].amountCents)
-        assertEquals(1, parsed.assets.size)
+        assertEquals(2, parsed.assets.size)
         assertEquals("银行存款", parsed.assets[0].label)
         assertEquals(5000000L, parsed.assets[0].amountCents)
+        assertEquals(0, parsed.assets[0].kind)
+        assertEquals(1, parsed.assets[1].kind)
     }
 
     @Test
@@ -45,6 +48,27 @@ class BackupCodecTest {
         assertTrue(BackupCodec.isNewFormat(json))
         val parsed = BackupCodec.parse(json)
         assertEquals(0, parsed.assets.size)
+    }
+
+    @Test
+    fun `schema2 备份的私密记录默认为资产`() {
+        val json = """{"format":"zhanglv-expense-backup","schema":2,"generator":"kotlin","categories":[],"transactions":[],"budgets":[],"assets":[{"id":1,"label":"存款","amountCents":100,"note":"","createdMs":1,"updatedMs":2}]}"""
+        assertTrue(BackupCodec.isNewFormat(json))
+        val parsed = BackupCodec.parse(json)
+        assertEquals(1, parsed.assets.size)
+        assertEquals(0, parsed.assets[0].kind)
+    }
+
+    @Test
+    fun `私密记录类型非法时拒绝`() {
+        val json = BackupCodec.build(
+            sampleData().copy(
+                assets = listOf(BackupAsset(1, "存款", 100, "", 1765000000000, 1765000000001, 2))
+            )
+        )
+        val error = runCatching { BackupCodec.parse(json) }.exceptionOrNull()
+        assertTrue(error is LedgerException)
+        assertTrue(error!!.message!!.contains("记录类型"))
     }
 
     @Test

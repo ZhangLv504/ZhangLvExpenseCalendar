@@ -143,13 +143,14 @@ fun HomeScreen(
     val canGoNextDay by viewModel.canGoNextDay.collectAsStateWithLifecycle()
     val searchText by viewModel.searchKeyword.collectAsStateWithLifecycle()
     val filterType by viewModel.filterType.collectAsStateWithLifecycle()
+    val updateReminder by viewModel.privateUpdateReminder.collectAsStateWithLifecycle()
     val homeListState = rememberLazyListState()
     val ledgerListState = rememberLazyListState()
     var showLedger by rememberSaveable { mutableStateOf(false) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var privateMode by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = showLedger) { showLedger = false }
-    BackHandler(enabled = privateMode && !showLedger) { privateMode = false }
+    BackHandler(enabled = showLedger && !privateMode) { showLedger = false }
+    BackHandler(enabled = privateMode) { privateMode = false }
     // 账单页按天浏览时，统计/日历跟随正在查看的那一天所属月份。
     val browseYear = if (showLedger) ledger.date.year else state.year
     val browseMonth = if (showLedger) ledger.date.monthValue else state.month
@@ -161,20 +162,25 @@ fun HomeScreen(
                 onOpenBackup = onOpenBackup,
                 onOpenTheme = onOpenTheme,
                 privateMode = privateMode,
-                onTogglePrivateMode = { privateMode = !privateMode }
+                onTogglePrivateMode = {
+                    privateMode = !privateMode
+                    if (privateMode) showLedger = false
+                }
             )
         },
         bottomBar = {
-            HomeNavigation(
-                showLedger = showLedger,
-                onHome = { showLedger = false },
-                onLedger = { showLedger = true },
-                onCalendar = { onOpenCalendar(browseYear, browseMonth) },
-                onStats = { onOpenStats(browseYear, browseMonth) }
-            )
+            if (!privateMode) {
+                HomeNavigation(
+                    showLedger = showLedger,
+                    onHome = { showLedger = false },
+                    onLedger = { showLedger = true },
+                    onCalendar = { onOpenCalendar(browseYear, browseMonth) },
+                    onStats = { onOpenStats(browseYear, browseMonth) }
+                )
+            }
         }
     ) { padding ->
-        if (privateMode && !showLedger) {
+        if (privateMode) {
             PrivateAssetsPanel(
                 repository = repository,
                 onExit = { privateMode = false },
@@ -230,7 +236,8 @@ fun HomeScreen(
                             canGoNext = canGoNext,
                             onPrevious = viewModel::previousMonth,
                             onNext = viewModel::nextMonth,
-                            onAddRecord = onAddRecord
+                            onAddRecord = onAddRecord,
+                            updateReminder = updateReminder
                         )
                     }
                 } else {
@@ -1423,14 +1430,16 @@ private fun ZzzMonthOverview(
     canGoNext: Boolean,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
-    onAddRecord: () -> Unit
+    onAddRecord: () -> Unit,
+    updateReminder: Boolean
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ZzzAssetCard(
             state = state,
             canGoNext = canGoNext,
             onPrevious = onPrevious,
-            onNext = onNext
+            onNext = onNext,
+            updateReminder = updateReminder
         )
         ZzzAddRecordButton(onClick = onAddRecord)
     }
@@ -1441,7 +1450,8 @@ private fun ZzzAssetCard(
     state: HomeUiState,
     canGoNext: Boolean,
     onPrevious: () -> Unit,
-    onNext: () -> Unit
+    onNext: () -> Unit,
+    updateReminder: Boolean
 ) {
     val balance = state.balanceText.asYuan()
     val balanceNegative = state.balanceText.startsWith("-")
@@ -1452,20 +1462,24 @@ private fun ZzzAssetCard(
     }
     val pulse = rememberZzzPulseAlpha()
     var tipIndex by rememberSaveable { mutableIntStateOf(0) }
-    val bangbooTips = if (balanceNegative) {
-        listOf(
+    val bangbooTips = when {
+        updateReminder -> listOf("请更新私密资产数据")
+        balanceNegative -> listOf(
             "本月支出已超收入，注意节流！",
             "打开「统计」看看主要花销去向",
             "伊埃斯会陪你一起控制预算"
         )
-    } else {
-        listOf(
+        else -> listOf(
             "本月结余健康，继续保持！",
             "点击下方「记一笔」快速入账",
             "去「账单」看看挽昼小姐吧~"
         )
     }
-    val bangbooMood = if (balanceNegative) ZzzBangbooMood.WORRIED else ZzzBangbooMood.HAPPY
+    val bangbooMood = when {
+        updateReminder -> ZzzBangbooMood.ALERT
+        balanceNegative -> ZzzBangbooMood.WORRIED
+        else -> ZzzBangbooMood.HAPPY
+    }
 
     Column(
         modifier = Modifier

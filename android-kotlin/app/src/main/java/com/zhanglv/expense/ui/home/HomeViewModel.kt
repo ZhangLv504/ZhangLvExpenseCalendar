@@ -5,20 +5,24 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.zhanglv.expense.data.LedgerRepository
 import com.zhanglv.expense.domain.Money
+import com.zhanglv.expense.domain.PrivateUpdateReminder
 import com.zhanglv.expense.domain.TransactionRecord
 import com.zhanglv.expense.domain.TxType
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.YearMonth
 
 /** 单日分组：当天全部账目 + 当日收支合计（单位：分）。 */
@@ -92,6 +96,22 @@ class HomeViewModel(private val repository: LedgerRepository) : ViewModel() {
     val canGoNextDay: StateFlow<Boolean> = ledgerDay
         .map { it < todayDate }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** 每分钟刷新一次的时间流，供私密数据更新提醒判断 10:00–20:00 窗口。 */
+    private val clockFlow: Flow<LocalDateTime> = flow {
+        while (true) {
+            emit(LocalDateTime.now())
+            delay(60_000)
+        }
+    }
+
+    /** 满 7 天且处于 10:00–20:00 时提示更新私密数据。 */
+    val privateUpdateReminder: StateFlow<Boolean> = combine(
+        repository.observeLastPrivateUpdateMs(),
+        clockFlow
+    ) { lastUpdatedMs, now ->
+        PrivateUpdateReminder.isDue(lastUpdatedMs, now)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     /** 账单页按天浏览：选中日期的账目与当日合计，跟随搜索/类型筛选。 */
     val ledgerState: StateFlow<LedgerDayState> = combine(

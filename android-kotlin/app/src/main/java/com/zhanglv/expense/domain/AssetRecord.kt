@@ -1,8 +1,9 @@
 package com.zhanglv.expense.domain
 
-/** 一项私密资产（存款等财产信息），金额单位为分。 */
+/** 一项私密财产记录（资产或负债），金额单位为分。 */
 data class AssetRecord(
     val id: Long,
+    val kind: AssetKind,
     val label: String,
     val amountCents: Long,
     val note: String,
