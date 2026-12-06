@@ -28,6 +28,7 @@ APK 不入库，仅在本机 `dist/` 保留备份。本文件记录每个交付�
 | 1.8.0 | 24 | universal（arm64-v8a / armeabi-v7a / x86 / x86_64） | `zhanglv-expense-1.8.0-universal-release.apk` | `651b452d06fecff31778e035eb41e93fa81821afbec836414d86a47dbd922fb8` | `v1.8.0` | K9：绝区零风格 v2 视觉改版（新色板/橙辅助色、圆角控件、首页重构、全页改造）。正式签名 v2/v3，可覆盖 1.7.0。24 项单测通过，debug 全量走查 + release 冒烟通过；真机未验证。 |
 | 1.9.0 | 25 | universal（arm64-v8a / armeabi-v7a / x86 / x86_64） | `zhanglv-expense-1.9.0-universal-release.apk` | `4b2e6d5b5db49705fb01fe28163c7a14c91f0bfead3b44b72c50d2f452a1c47e` | `v1.9.0` | K10：绝区零组件二轮扩展（邦布图标/REC 胶囊/分段轨道/金属描边）并全页接入。正式签名 v2/v3，可覆盖 1.8.0。24 项单测通过；按指示直接发版（未跑模拟器走查），真机未验证。 |
 | 1.10.0 | 26 | universal（arm64-v8a / armeabi-v7a / x86 / x86_64） | `zhanglv-expense-1.10.0-universal-release.apk` | `5f3e480c3fdfb34b64bebeb3a1f30da8935907127d9a7d6112f4cc82f95acd16` | `v1.10.0` | K11：绝区零「虚空猎手」主题深化（背景图、账本式首页、快捷菜单、邦布吉祥物眨眼动画）；补 ZzzCyan import。正式签名 v2/v3，可覆盖 1.9.0。24 项单测通过；按指示直接发版（未跑模拟器走查），真机未验证。 |
+| 1.11.0 | 27 | universal（arm64-v8a / armeabi-v7a / x86 / x86_64） | `zhanglv-expense-1.11.0-universal-release.apk` | `d6d04ac9c5fde1df26371a0547f4afea98a41bccd833536fc7af1bc5f8b37150` | `v1.11.0` | K12：私密资产模式（assets 表 + Room v2 迁移、三点菜单入口、备份 schema=2 兼容旧备份）；账单页按天浏览；统计能量槽改绝区零渐变 + 流动效果。正式签名 v2/v3，可覆盖 1.10.0。26 项单测通过；模拟器完成迁移与主要链路走查，真机未验证。 |
 
 > **架构分界**：1.1.0 起为 Kotlin + Jetpack Compose + Room 原生实现，Qt 版冻结在 1.0.6。
 > 新架构不读取旧 Qt 账本文件；旧版 JSON 备份的导入在 K5 以临时迁移器提供，导入完成后可移除。

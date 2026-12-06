@@ -143,7 +143,7 @@ fun BackupScreen(
 
             BackupActionCard(
                 title = "导出完整备份",
-                description = "将全部账目、分类与预算导出为 JSON 文件，可用于换机或留档。",
+                description = "将全部账目、分类、预算与私密资产导出为 JSON 文件，可用于换机或留档。",
                 buttonText = "导出备份",
                 enabled = !state.busy,
                 onClick = {
@@ -155,7 +155,7 @@ fun BackupScreen(
 
             BackupActionCard(
                 title = "从备份恢复",
-                description = "选择本应用导出的 JSON 备份。恢复会覆盖当前全部账目、分类与预算，且不可撤销。",
+                description = "选择本应用导出的 JSON 备份。恢复会覆盖当前全部账目、分类、预算与私密资产，且不可撤销。",
                 buttonText = "选择备份文件",
                 enabled = !state.busy,
                 onClick = {

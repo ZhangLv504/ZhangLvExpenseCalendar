@@ -1,9 +1,11 @@
 package com.zhanglv.expense.data
 
 import androidx.room.withTransaction
+import com.zhanglv.expense.domain.AssetRecord
 import com.zhanglv.expense.domain.CategoryRecord
 import com.zhanglv.expense.domain.CategoryStat
 import com.zhanglv.expense.domain.DateUtil
+import com.zhanglv.expense.domain.BackupAsset
 import com.zhanglv.expense.domain.BackupBudget
 import com.zhanglv.expense.domain.BackupCategory
 import com.zhanglv.expense.domain.BackupData
@@ -22,7 +24,8 @@ class LedgerRepository(
     private val db: LedgerDatabase,
     private val categoryDao: CategoryDao,
     private val transactionDao: TransactionDao,
-    private val budgetDao: BudgetDao
+    private val budgetDao: BudgetDao,
+    private val assetDao: AssetDao
 ) {
 
     /** 指定年月的账目（按日期倒序），金额单位：分。 */
@@ -50,6 +53,18 @@ class LedgerRepository(
         val endDay = DateUtil.toEpochDay(DateUtil.monthEnd(year, month))
         val pattern = escapeLikePattern(keyword.trim())
         return transactionDao.observeByMonthFiltered(startDay, endDay, type, pattern)
+            .map { rows -> rows.map { it.toRecord() } }
+    }
+
+    /** 单日账目（账单页按天浏览）：type 传 -1 表示全部类型，keyword 规则同上。 */
+    fun observeDayFiltered(
+        date: LocalDate,
+        type: Int,
+        keyword: String
+    ): Flow<List<TransactionRecord>> {
+        val day = DateUtil.toEpochDay(date)
+        val pattern = escapeLikePattern(keyword.trim())
+        return transactionDao.observeByMonthFiltered(day, day, type, pattern)
             .map { rows -> rows.map { it.toRecord() } }
     }
 
@@ -207,6 +222,49 @@ class LedgerRepository(
         budgetDao.delete(year, month, type.code)
     }
 
+    // ---- 私密资产（私密模式） ----
+
+    /** 私密资产列表，金额单位：分。 */
+    fun observeAssets(): Flow<List<AssetRecord>> =
+        assetDao.observeAll().map { rows -> rows.map { it.toRecord() } }
+
+    /** 新增资产；名称为空或金额为负时拒绝。 */
+    suspend fun addAsset(label: String, amountCents: Long, note: String) {
+        val clean = requireAssetLabel(label)
+        requireAssetAmount(amountCents)
+        val now = System.currentTimeMillis()
+        assetDao.insert(
+            AssetEntity(
+                label = clean,
+                amountCents = amountCents,
+                note = note.trim(),
+                createdMs = now,
+                updatedMs = now
+            )
+        )
+    }
+
+    /** 按 id 更新资产，保留原始创建时间。 */
+    suspend fun updateAsset(id: Long, label: String, amountCents: Long, note: String) {
+        val clean = requireAssetLabel(label)
+        requireAssetAmount(amountCents)
+        val existing = assetDao.getById(id) ?: throw LedgerException("资产不存在，可能已被删除")
+        assetDao.update(
+            existing.copy(
+                label = clean,
+                amountCents = amountCents,
+                note = note.trim(),
+                updatedMs = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun deleteAsset(id: Long) {
+        if (assetDao.deleteById(id) == 0) {
+            throw LedgerException("资产不存在，可能已被删除")
+        }
+    }
+
     // ---- 完整备份 / 恢复 ----
 
     suspend fun exportBackup(): BackupData = db.withTransaction {
@@ -230,15 +288,19 @@ class LedgerRepository(
             },
             budgets = budgetDao.getAllOnce().map {
                 BackupBudget(it.year, it.month, it.type, it.amountCents)
+            },
+            assets = assetDao.getAllOnce().map {
+                BackupAsset(it.id, it.label, it.amountCents, it.note, it.createdMs, it.updatedMs)
             }
         )
     }
 
-    /** 覆盖式恢复；在同一事务内清空并重建三表，失败自动回滚。 */
+    /** 覆盖式恢复；在同一事务内清空并重建全部表，失败自动回滚。 */
     suspend fun importBackup(data: BackupData) {
         db.withTransaction {
             transactionDao.deleteAll()
             budgetDao.deleteAll()
+            assetDao.deleteAll()
             categoryDao.deleteAll()
             categoryDao.insertAll(
                 data.categories.map {
@@ -263,11 +325,33 @@ class LedgerRepository(
                     BudgetEntity(it.year, it.month, it.type, it.amountCents)
                 }
             )
+            assetDao.insertAll(
+                data.assets.map {
+                    AssetEntity(
+                        id = it.id,
+                        label = it.label,
+                        amountCents = it.amountCents,
+                        note = it.note,
+                        createdMs = it.createdMs,
+                        updatedMs = it.updatedMs
+                    )
+                }
+            )
         }
     }
 
     private fun requireValidAmount(amountCents: Long) {
         if (amountCents <= 0) throw LedgerException("金额必须大于 0")
+    }
+
+    private fun requireAssetLabel(label: String): String {
+        val clean = label.trim()
+        if (clean.isEmpty()) throw LedgerException("资产名称不能为空")
+        return clean
+    }
+
+    private fun requireAssetAmount(amountCents: Long) {
+        if (amountCents < 0) throw LedgerException("资产金额不能为负")
     }
 
     private suspend fun requireCategory(categoryId: Long, type: TxType) {
@@ -301,4 +385,12 @@ private fun CategoryEntity.toRecord(): CategoryRecord = CategoryRecord(
     type = TxType.fromCode(type) ?: TxType.EXPENSE,
     name = name,
     builtin = builtin
+)
+
+private fun AssetEntity.toRecord(): AssetRecord = AssetRecord(
+    id = id,
+    label = label,
+    amountCents = amountCents,
+    note = note,
+    updatedMs = updatedMs
 )

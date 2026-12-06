@@ -7,9 +7,9 @@
 
 | 项         | 当前值                                                       |
 | ---------- | ------------------------------------------------------------ |
-| 当前里程碑 | **K11 — 已交付**（绝区零「虚空猎手」主题深化：首页账本重构、邦布吉祥物、快捷菜单） |
-| 当前版本   | `android-kotlin` `1.10.0`（versionCode 26，正式签名包已交付）；Qt 侧 `1.0.6` 存档于 `archive/qt` |
-| 下一步动作 | K0–K11 路线全部完成；待用户真机复验 1.10.0。真机操作先遵守第 1.1 节安全契约 |
+| 当前里程碑 | **K12 — 已交付**（私密资产模式、账单按天浏览、绝区零渐变能量槽） |
+| 当前版本   | `android-kotlin` `1.11.0`（versionCode 27，正式签名包已交付）；Qt 侧 `1.0.6` 存档于 `archive/qt` |
+| 下一步动作 | 待用户真机复验 1.11.0。真机操作先遵守第 1.1 节安全契约 |
 
 ## 1. 环境契约（锁定）
 
@@ -71,6 +71,7 @@
 | K9     | 绝区零风格 v2 视觉改版（新色板、圆角体系、首页/全页重构）               | 已交付（1.8.0） |
 | K10    | 绝区零组件二轮扩展（邦布图标、REC 胶囊、分段轨道、金属/硬件描边）与全页接入 | 已交付（1.9.0） |
 | K11    | 绝区零「虚空猎手」主题深化（首页账本重构、背景图、邦布吉祥物、快捷菜单） | 已交付（1.10.0） |
+| K12    | 私密资产模式（三点菜单入口、存款/财产记录）、账单页按天浏览、统计能量槽渐变流动 | 已交付（1.11.0） |
 
 #### 新路线设计决策（已锁定）
 
@@ -91,11 +92,12 @@
   - K9 = `1.8.0`（versionCode 24）
   - K10 = `1.9.0`（versionCode 25）
   - K11 = `1.10.0`（versionCode 26）
+  - K12 = `1.11.0`（versionCode 27）
   - 版本号在 `android-kotlin/app/build.gradle.kts` 的 `versionCode` / `versionName` 修改，构建命令 `gradlew.bat :app:assembleRelease`（签名自动取自 `signing/`）。
 - **仓库分支约定（2026-12-05 起）**：
   - `main`：**已清空**，不再存放任何代码（提交 `b7eb774`）。
   - `archive/qt`：Qt 版完整存档，停在最后一个 Qt 提交 `0a727b1`（1.0.6 / versionCode 14）。
-  - `feat/kotlin-k<N>`：Kotlin 新架构各阶段分支；`feat/kotlin-k2`（1.1.0）、`feat/kotlin-k3`（1.2.0）、`feat/kotlin-k4`（1.3.0）、`feat/kotlin-k5`（1.4.0）；K6 起改用 `feat/kotlin-theme`（1.5.0 / 1.6.2 / 1.7.0 / 1.8.0 / 1.9.0 / 1.10.0，当前）。
+  - `feat/kotlin-k<N>`：Kotlin 新架构各阶段分支；`feat/kotlin-k2`（1.1.0）、`feat/kotlin-k3`（1.2.0）、`feat/kotlin-k4`（1.3.0）、`feat/kotlin-k5`（1.4.0）；K6 起改用 `feat/kotlin-theme`（1.5.0 / 1.6.2 / 1.7.0 / 1.8.0 / 1.9.0 / 1.10.0 / 1.11.0，当前）。
   - 后续每个 K 阶段从上一阶段分支新建 `feat/kotlin-k<N>`，推该分支，不直接推 `main`。
 
 #### K0 验收（1.1.0 / versionCode 15）
@@ -410,6 +412,34 @@
 - SHA-256：`5f3e480c3fdfb34b64bebeb3a1f30da8935907127d9a7d6112f4cc82f95acd16`
 - 标签：`v1.10.0`；分支：`feat/kotlin-theme`
 
+#### K12 实现（私密资产模式 + 账单按天 + 渐变能量槽）
+
+- **私密资产模式**：
+  - 新增 `assets` 表（`id / label / amount_cents / note / created_ms / updated_ms`），Room 升到 v2 并提供 `MIGRATION_1_2`（仅建新表，不触碰既有账目）。
+  - `AssetDao` / `AssetEntity` / `AssetRecord` / `AssetsViewModel`：资产列表、合计、增删改；名称必填、金额为整数分且不得为负。
+  - `ui/assets/AssetsScreen.kt`：私密首页（私密模式横幅、资产总额卡、资产清单、添加/编辑/删除对话框），跟随当前主题风格。
+  - 入口：绝区零快捷菜单第 04 项「私密模式」与其它主题的 ⋮ 下拉菜单；再次点击可退出，页内也有「退出」。私密模式不写盘，重启应用自动回到普通首页。
+  - 私密资产并入完整备份：备份格式升为 `schema=2`，`assets` 数组必填；仍可读取 `schema=1` 旧备份（资产视为空）。
+- **账单页按天浏览**：`HomeViewModel` 新增 `ledgerDay` / `canGoNextDay` / `ledgerState`，`LedgerRepository.observeDayFiltered` 复用单日区间查询；账单页头部改为日期胶囊（前一天/后一天，不超过今天），列表显示当日合计与当日流水，搜索与类型筛选继续生效；统计/日历入口跟随正在浏览的那一天所属月份。
+- **绝区零能量槽**：`ZzzProgressBar` 去掉红色警戒斜纹填充，改为荧绿→青→信号橙三色横向渐变（相位循环流动）+ 高光斜纹滚动 + 进度生长动画；超支时仅改用橙系渐变与橙色描边。
+- 新增 `BackupCodecTest` 2 项（schema=1 兼容、资产金额为负拒绝），并把资产往返加入既有用例；单测累计 **26 项**。
+
+#### K12 验收（Android 15 / x86_64 / versionCode 27）
+
+- 构建：`:app:testDebugUnitTest :app:assembleRelease` 通过；单测 **26 项全过**（BackupCodec 7 / CsvExporter 5 / DateUtil 6 / Money 6 / AppThemeStyle 2）。
+- **数据库迁移**：模拟器先安装 1.10.0（versionCode 26）并启动建库，再覆盖安装 1.11.0；启动日志「账本就绪：分类 15 条，账目 0 笔」，无 Room 校验异常/崩溃，旧数据保留。
+- **私密模式**：三点菜单第 04 项进入；首页显示私密横幅、总额 ¥0.00；添加资产 `Bank / 12345.67` 后总额 ¥12,345.67、清单 1 项；退出入口正常。
+- **账单按天**：账单页显示 `2026.12.06 周日` 与「当日流水」；前一天切到 `2026.12.05 周六`；后一天回到 12.06 且不可超过今天。
+- **统计能量槽**：录入支出 88.88 后，统计页显示餐饮 88.88 / 占比 100% / 1 笔，渐变能量槽正常渲染。
+- 收尾：`scripts/device.sh uninstall` 卸载并确认无残留，模拟器已关闭；真机未验证。
+
+#### K12 交付包（1.11.0 / versionCode 27）
+
+- 文件：`dist/zhanglv-expense-1.11.0-universal-release.apk`（11,262,422 字节，含 4 个 ABI）
+- 签名：v2 + v3 通过，证书 SHA-256 `533e05f4…`，可覆盖 1.10.0
+- SHA-256：`d6d04ac9c5fde1df26371a0547f4afea98a41bccd833536fc7af1bc5f8b37150`
+- 标签：`v1.11.0`；分支：`feat/kotlin-theme`
+
 ## 3. 架构与目录
 
 ```
@@ -418,11 +448,11 @@ ZhangLvExpense/
 │   ├── app/src/main/java/com/zhanglv/expense/
 │   │   ├── MainActivity.kt      # 单 Activity：Compose NavHost、主题注入、系统栏着色
 │   │   ├── AppContainer.kt      # 手写 DI：LedgerDatabase / LedgerRepository / AppSettings
-│   │   ├── data/                # Room 三实体 + 三 DAO、LedgerRepository、AppSettings
+│   │   ├── data/                # Room 四实体 + 四 DAO、LedgerRepository、AppSettings
 │   │   ├── domain/              # Money（Long 分）/ DateUtil（epochDay）/ BackupCodec / CsvExporter 等纯 Kotlin 逻辑
-│   │   └── ui/                  # Compose 页面：home / edit / stats / charts / calendar / category / backup / theme
-│   ├── app/src/test/            # JVM 单测（金额/日期/备份/CSV/主题映射，29 项）
-│   └── app/schemas/             # Room schema 导出（v1）
+│   │   └── ui/                  # Compose 页面：home / edit / stats / charts / calendar / category / backup / theme / assets
+│   ├── app/src/test/            # JVM 单测（金额/日期/备份/CSV/主题映射，26 项）
+│   └── app/schemas/             # Room schema 导出（v1、v2）
 ├── scripts/device.sh            # 真机/模拟器安全操作封装（白名单；ui 动作仅限 emulator-*）
 ├── signing/                     # 正式签名密钥库与口令（不入库，见 Doc/RELEASE_SIGNING.md）
 ├── Doc/                         # 需求、进度契约、安全契约、签名与迁移说明
@@ -436,6 +466,8 @@ ZhangLvExpense/
 `categories`：id、type(0支出/1收入)、name、builtin(0/1)、sort_order，唯一约束 `UNIQUE(type, name)`。首次建库播种内置分类；自定义分类不可与同类型重名。
 
 `budgets`：year、month、type(0支出/1收入)、amount_cents(INTEGER，单位分)，主键 `(year, month, type)`。金额全链路 `Long`（分），UI 只消费元字符串或整数分，禁止浮点。
+
+`assets`（v2 新增，私密模式专用）：id、label（资产名称）、amount_cents(INTEGER，单位分)、note、created_ms、updated_ms。仅由私密模式读写，不参与账目统计；随完整备份导出/恢复。
 
 ## 4. 验收结果
 
@@ -725,6 +757,7 @@ ZhangLvExpense/
 
 ## 5. 变更日志
 
+- **K12 / 1.11.0（2026-12-06）**：新增私密资产模式（`assets` 表 + Room v1→v2 迁移、三点菜单入口、资产增删改、备份 schema=2 且兼容旧 schema=1）；账单页改为按天浏览（前一天/后一天、当日合计、搜索筛选、统计/日历跟随日期）；`ZzzProgressBar` 去掉红色警戒填充，改为绝区零三色渐变 + 流动高光 + 生长动画。单测 26 项全过；模拟器完成 1.10.0→1.11.0 覆盖升级迁移验证、私密资产、按天账单与统计能量槽走查；正式签名包 `dist/zhanglv-expense-1.11.0-universal-release.apk`（versionCode 27，v2/v3，可覆盖 1.10.0）；真机未验证。
 - **K11 / 1.10.0（2026-12-06）**：绝区零「虚空猎手」主题深化（背景图、账本式首页、三点菜单与快捷菜单弹层、邦布吉祥物眨眼动画与气泡、三态邦布图标）；统计页配合调整；补 `ZzzCyan` import 修复 release 编译失败；单测 24 项全过；按指示直接编译发版（未跑模拟器走查）；正式签名包 `dist/zhanglv-expense-1.10.0-universal-release.apk`（versionCode 26，v2/v3，可覆盖 1.9.0）；真机未验证。
 - **K10 / 1.9.0（2026-12-05）**：绝区零组件二轮扩展（邦布图标、REC 胶囊、空态、分段轨道、金属/硬件描边、信号橙圆点）并全页接入；单测 24 项全过；按指示直接编译发版（未跑模拟器走查）；正式签名包 `dist/zhanglv-expense-1.9.0-universal-release.apk`（versionCode 25，v2/v3，可覆盖 1.8.0）；真机未验证。
 - **K9 / 1.8.0（2026-12-05）**：绝区零风格 v2 视觉改版（新色板与橙色辅助色、圆角 12/16/22 形状体系、启动背景 `#0C0C0F`）；首页重构（结余卡内嵌月份导航、收支胶囊、搜索入口）与全部页面 v2 化；单测 24 项全过；模拟器 debug 全量走查 + release 冒烟通过；正式签名包 `dist/zhanglv-expense-1.8.0-universal-release.apk`（versionCode 24，v2/v3，可覆盖 1.7.0）；真机未验证。

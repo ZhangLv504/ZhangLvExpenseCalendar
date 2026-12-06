@@ -77,7 +77,7 @@ internal fun MonthOverview(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
             ) {
-                MonthPicker(
+                PeriodPicker(
                     text = "${state.year}年${state.month}月",
                     canGoNext = canGoNext,
                     onPrevious = onPrevious,
@@ -131,12 +131,14 @@ internal fun MonthOverview(
 }
 
 @Composable
-internal fun MonthPicker(
+internal fun PeriodPicker(
     text: String,
     canGoNext: Boolean,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
-    color: Color
+    color: Color,
+    previousDescription: String = "上个月",
+    nextDescription: String = "下个月"
 ) {
     val theme = LocalAppThemeStyle.current
     val frame = MaterialTheme.shapes.small
@@ -151,7 +153,7 @@ internal fun MonthPicker(
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(onClick = onPrevious, colors = buttonColors) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "上个月")
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = previousDescription)
         }
         Text(
             text, modifier = Modifier.weight(1f), color = color,
@@ -159,7 +161,7 @@ internal fun MonthPicker(
             textAlign = TextAlign.Center
         )
         IconButton(onClick = onNext, enabled = canGoNext, colors = buttonColors) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "下个月")
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = nextDescription)
         }
     }
 }

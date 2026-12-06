@@ -1,5 +1,6 @@
 package com.zhanglv.expense.ui.theme
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
@@ -8,6 +9,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -75,6 +77,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -889,7 +892,9 @@ internal fun ZzzMonthPill(
     canGoNext: Boolean,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    previousDescription: String = "上个月",
+    nextDescription: String = "下个月"
 ) {
     val colors = IconButtonDefaults.iconButtonColors(
         contentColor = ZzzAcidGreen,
@@ -920,7 +925,7 @@ internal fun ZzzMonthPill(
         ) {
             Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                contentDescription = "上个月",
+                contentDescription = previousDescription,
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -942,7 +947,7 @@ internal fun ZzzMonthPill(
         ) {
             Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = "下个月",
+                contentDescription = nextDescription,
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -1203,7 +1208,7 @@ internal fun LedgerChip(selected: Boolean, onClick: () -> Unit, label: @Composab
     }
 }
 
-/** 绝区零喧响值/电量斜切刻度能量槽。 */
+/** 绝区零能量槽：三色渐变横向流动 + 进度生长动画（超支时改用橙绿警示渐变）。 */
 @Composable
 internal fun ZzzProgressBar(
     progress: Float,
@@ -1212,13 +1217,23 @@ internal fun ZzzProgressBar(
     height: Dp = 10.dp
 ) {
     val clamped = progress.coerceIn(0f, 1f)
-    val stripePhase = rememberZzzStripePhase(2200)
+    val animated by animateFloatAsState(
+        targetValue = clamped,
+        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+        label = "zzz_progress_grow"
+    )
+    val phase = rememberZzzStripePhase(1800)
+    val gradient = if (over) {
+        listOf(ZzzSignalOrange, ZzzAcidGreen, ZzzCyan, ZzzSignalOrange)
+    } else {
+        listOf(ZzzAcidGreen, ZzzCyan, ZzzSignalOrange, ZzzAcidGreen)
+    }
     Box(
         modifier = modifier
             .height(height)
             .clip(ZzzPillShape)
             .background(ZzzCrtScreen)
-            .border(1.5.dp, ZzzBorderMetal, ZzzPillShape)
+            .border(1.5.dp, if (over) ZzzSignalOrange else ZzzBorderMetal, ZzzPillShape)
             .padding(2.dp)
     ) {
         Box(
@@ -1242,31 +1257,36 @@ internal fun ZzzProgressBar(
                     }
                 }
         ) {
-            if (clamped > 0f) {
+            if (animated > 0f) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(clamped)
+                        .fillMaxWidth(animated)
                         .fillMaxHeight()
                         .clip(ZzzPillShape)
-                        .then(
-                            if (over) {
-                                Modifier.zzzHazardBar(
-                                    primary = ZzzAlertRed,
-                                    secondary = ZzzBorderHard,
-                                    stripeWidth = 6.dp,
-                                    phase = stripePhase
+                        .drawBehind {
+                            // 渐变相位横向滚动：一个周期正好扫过两倍宽度，首尾同色无缝循环
+                            val shift = phase * size.width * 2f
+                            drawRect(
+                                brush = Brush.linearGradient(
+                                    colors = gradient,
+                                    start = Offset(shift - size.width, 0f),
+                                    end = Offset(shift, 0f)
                                 )
-                            } else {
-                                Modifier
-                                    .background(ZzzAcidGreen)
-                                    .zzzDiagonalStripes(
-                                        stripeColor = ZzzAcidGreenStripe,
-                                        spacing = 10.dp,
-                                        strokeWidth = 4.dp,
-                                        phase = stripePhase
-                                    )
+                            )
+                            // 叠加流动高光斜纹，强化绝区零终端质感
+                            val step = 12.dp.toPx()
+                            val offset = phase * step
+                            var x = -size.height - step + offset
+                            while (x < size.width + size.height + step) {
+                                drawLine(
+                                    color = Color.White.copy(alpha = 0.22f),
+                                    start = Offset(x, size.height),
+                                    end = Offset(x + size.height, 0f),
+                                    strokeWidth = 2.dp.toPx()
+                                )
+                                x += step
                             }
-                        )
+                        }
                 )
             }
         }

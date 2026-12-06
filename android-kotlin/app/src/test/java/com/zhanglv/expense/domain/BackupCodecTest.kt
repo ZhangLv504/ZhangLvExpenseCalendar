@@ -17,6 +17,9 @@ class BackupCodecTest {
         ),
         budgets = listOf(
             BackupBudget(2026, 12, 0, 20000)
+        ),
+        assets = listOf(
+            BackupAsset(1, "银行存款", 5000000, "工资卡", 1765000000000, 1765000000002)
         )
     )
 
@@ -31,6 +34,29 @@ class BackupCodecTest {
         assertEquals(1234L, parsed.transactions[0].amountCents)
         assertEquals("餐饮", parsed.transactions[0].categoryName)
         assertEquals(20000L, parsed.budgets[0].amountCents)
+        assertEquals(1, parsed.assets.size)
+        assertEquals("银行存款", parsed.assets[0].label)
+        assertEquals(5000000L, parsed.assets[0].amountCents)
+    }
+
+    @Test
+    fun `旧版 schema1 备份没有资产也能解析`() {
+        val json = """{"format":"zhanglv-expense-backup","schema":1,"generator":"kotlin","categories":[],"transactions":[],"budgets":[]}"""
+        assertTrue(BackupCodec.isNewFormat(json))
+        val parsed = BackupCodec.parse(json)
+        assertEquals(0, parsed.assets.size)
+    }
+
+    @Test
+    fun `资产金额为负时拒绝`() {
+        val json = BackupCodec.build(
+            sampleData().copy(
+                assets = listOf(BackupAsset(1, "存款", -1, "", 1765000000000, 1765000000001))
+            )
+        )
+        val error = runCatching { BackupCodec.parse(json) }.exceptionOrNull()
+        assertTrue(error is LedgerException)
+        assertTrue(error!!.message!!.contains("资产金额"))
     }
 
     @Test

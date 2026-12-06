@@ -33,7 +33,8 @@ class BackupViewModel(private val repository: LedgerRepository) : ViewModel() {
                 val data = BackupCodec.parse(raw)
                 _state.value = BackupUiState(
                     pending = data,
-                    pendingSummary = "分类 ${data.categories.size} 个 · 账目 ${data.transactions.size} 笔 · 预算 ${data.budgets.size} 条"
+                    pendingSummary = "分类 ${data.categories.size} 个 · 账目 ${data.transactions.size} 笔 · " +
+                        "预算 ${data.budgets.size} 条 · 私密资产 ${data.assets.size} 项"
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -54,7 +55,8 @@ class BackupViewModel(private val repository: LedgerRepository) : ViewModel() {
             try {
                 repository.importBackup(data)
                 _state.value = BackupUiState(
-                    message = "已恢复：账目 ${data.transactions.size} 笔、分类 ${data.categories.size} 个、预算 ${data.budgets.size} 条"
+                    message = "已恢复：账目 ${data.transactions.size} 笔、分类 ${data.categories.size} 个、" +
+                        "预算 ${data.budgets.size} 条、私密资产 ${data.assets.size} 项"
                 )
             } catch (e: CancellationException) {
                 throw e

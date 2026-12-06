@@ -5,13 +5,15 @@ import org.json.JSONObject
 import java.time.LocalDate
 
 /**
- * 新版备份编解码（schema=1，generator=kotlin）。
+ * 备份编解码（当前 schema=2，generator=kotlin）。
+ * schema=2 在 schema=1 基础上增加私密资产；读取时仍兼容 schema=1 的旧备份（资产视为空）。
  * 严格校验：格式标识、版本、字段范围、引用关系任一不合法即整体失败，不产生部分导入。
  */
 object BackupCodec {
 
     const val FORMAT = "zhanglv-expense-backup"
-    const val SCHEMA = 1
+    const val SCHEMA = 2
+    private const val MIN_SCHEMA = 1
     const val GENERATOR = "kotlin"
 
     private val MIN_DAY = LocalDate.of(1900, 1, 1).toEpochDay()
@@ -65,14 +67,28 @@ object BackupCodec {
         }
         root.put("budgets", budgets)
 
+        val assets = JSONArray()
+        data.assets.forEach { item ->
+            assets.put(
+                JSONObject()
+                    .put("id", item.id)
+                    .put("label", item.label)
+                    .put("amountCents", item.amountCents)
+                    .put("note", item.note)
+                    .put("createdMs", item.createdMs)
+                    .put("updatedMs", item.updatedMs)
+            )
+        }
+        root.put("assets", assets)
+
         return root.toString()
     }
 
-    /** 是否为当前 App 生成的新格式。 */
+    /** 是否为当前 App 可识别的格式（schema=1 旧备份也视为可识别）。 */
     fun isNewFormat(raw: String): Boolean {
         val root = runCatching { JSONObject(raw) }.getOrNull() ?: return false
         return root.optString("format") == FORMAT &&
-            root.optInt("schema", -1) == SCHEMA &&
+            root.optInt("schema", -1) in MIN_SCHEMA..SCHEMA &&
             root.optString("generator") == GENERATOR
     }
 
@@ -80,7 +96,8 @@ object BackupCodec {
         val root = runCatching { JSONObject(raw.trimStart('\uFEFF')) }
             .getOrElse { fail("不是有效的 JSON") }
         if (root.optString("format") != FORMAT) fail("格式标识不匹配")
-        if (root.optInt("schema", -1) != SCHEMA) fail("备份版本不受支持")
+        val schema = root.optInt("schema", -1)
+        if (schema !in MIN_SCHEMA..SCHEMA) fail("备份版本不受支持")
         if (root.optString("generator") != GENERATOR) fail("生成器标识不匹配")
 
         val categoryArray = root.optJSONArray("categories") ?: fail("缺少分类数据")
@@ -153,7 +170,33 @@ object BackupCodec {
             budgets += BackupBudget(year, month, type, amount)
         }
 
-        return BackupData(categories, transactions, budgets)
+        // 旧备份（schema=1）没有资产字段，视为空；新备份必须带 assets 数组。
+        val assets = mutableListOf<BackupAsset>()
+        val assetArray = if (schema >= 2) {
+            root.optJSONArray("assets") ?: fail("缺少资产数据")
+        } else {
+            null
+        }
+        if (assetArray != null) {
+            val assetIds = mutableSetOf<Long>()
+            for (index in 0 until assetArray.length()) {
+                val item = assetArray.optJSONObject(index) ?: fail("资产记录格式错误")
+                val id = longValue(item, "id", "资产 id")
+                if (id <= 0) fail("资产 id 不合法")
+                if (!assetIds.add(id)) fail("资产 id 重复")
+                val label = item.optString("label").trim()
+                if (label.isEmpty()) fail("资产名称不能为空")
+                val amount = longValue(item, "amountCents", "资产金额")
+                if (amount < 0) fail("资产金额不能为负")
+                val note = item.optString("note")
+                val createdMs = longValue(item, "createdMs", "资产创建时间")
+                val updatedMs = longValue(item, "updatedMs", "资产更新时间")
+                if (createdMs <= 0 || updatedMs <= 0) fail("资产时间不合法")
+                assets += BackupAsset(id, label, amount, note, createdMs, updatedMs)
+            }
+        }
+
+        return BackupData(categories, transactions, budgets, assets)
     }
 
     private fun fail(message: String): Nothing = throw LedgerException("备份文件无效：$message")

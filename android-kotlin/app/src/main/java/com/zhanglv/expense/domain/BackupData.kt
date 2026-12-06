@@ -29,8 +29,20 @@ data class BackupBudget(
     val amountCents: Long
 )
 
+/** 备份文件中的私密资产记录（schema >= 2），金额单位：分。 */
+data class BackupAsset(
+    val id: Long,
+    val label: String,
+    val amountCents: Long,
+    val note: String,
+    val createdMs: Long,
+    val updatedMs: Long
+)
+
 data class BackupData(
     val categories: List<BackupCategory>,
     val transactions: List<BackupTransaction>,
-    val budgets: List<BackupBudget>
+    val budgets: List<BackupBudget>,
+    /** 旧版（schema=1）备份没有资产数据，解析时为空列表。 */
+    val assets: List<BackupAsset> = emptyList()
 )

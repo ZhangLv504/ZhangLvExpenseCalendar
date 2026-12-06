@@ -15,6 +15,7 @@ class AppContainer(context: Context) {
         db = database,
         categoryDao = database.categoryDao(),
         transactionDao = database.transactionDao(),
-        budgetDao = database.budgetDao()
+        budgetDao = database.budgetDao(),
+        assetDao = database.assetDao()
     )
 }

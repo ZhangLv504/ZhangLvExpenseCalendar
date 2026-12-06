@@ -98,8 +98,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zhanglv.expense.R
 import com.zhanglv.expense.data.LedgerRepository
+import com.zhanglv.expense.domain.Money
 import com.zhanglv.expense.domain.TransactionRecord
 import com.zhanglv.expense.domain.TxType
+import com.zhanglv.expense.ui.assets.PrivateAssetsPanel
 import com.zhanglv.expense.ui.theme.AppThemeStyle
 import com.zhanglv.expense.ui.theme.LedgerSectionLabel
 import com.zhanglv.expense.ui.theme.LedgerTextField
@@ -118,6 +120,7 @@ import com.zhanglv.expense.ui.theme.ZzzPressButton
 import com.zhanglv.expense.ui.theme.ZzzRecPill
 import com.zhanglv.expense.ui.theme.ZzzSegmentedRail
 import com.zhanglv.expense.ui.theme.ZzzTitleShadow
+import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -135,27 +138,52 @@ fun HomeScreen(
 ) {
     val zzz = LocalAppThemeStyle.current == AppThemeStyle.ZENLESS
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val ledger by viewModel.ledgerState.collectAsStateWithLifecycle()
     val canGoNext by viewModel.canGoNextMonth.collectAsStateWithLifecycle()
+    val canGoNextDay by viewModel.canGoNextDay.collectAsStateWithLifecycle()
     val searchText by viewModel.searchKeyword.collectAsStateWithLifecycle()
     val filterType by viewModel.filterType.collectAsStateWithLifecycle()
     val homeListState = rememberLazyListState()
     val ledgerListState = rememberLazyListState()
     var showLedger by rememberSaveable { mutableStateOf(false) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
+    var privateMode by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = showLedger) { showLedger = false }
+    BackHandler(enabled = privateMode && !showLedger) { privateMode = false }
+    // 账单页按天浏览时，统计/日历跟随正在查看的那一天所属月份。
+    val browseYear = if (showLedger) ledger.date.year else state.year
+    val browseMonth = if (showLedger) ledger.date.monthValue else state.month
 
     Scaffold(
-        topBar = { HomeHeader(onManageCategories, onOpenBackup, onOpenTheme) },
+        topBar = {
+            HomeHeader(
+                onManageCategories = onManageCategories,
+                onOpenBackup = onOpenBackup,
+                onOpenTheme = onOpenTheme,
+                privateMode = privateMode,
+                onTogglePrivateMode = { privateMode = !privateMode }
+            )
+        },
         bottomBar = {
             HomeNavigation(
                 showLedger = showLedger,
                 onHome = { showLedger = false },
                 onLedger = { showLedger = true },
-                onCalendar = { onOpenCalendar(state.year, state.month) },
-                onStats = { onOpenStats(state.year, state.month) }
+                onCalendar = { onOpenCalendar(browseYear, browseMonth) },
+                onStats = { onOpenStats(browseYear, browseMonth) }
             )
         }
     ) { padding ->
+        if (privateMode && !showLedger) {
+            PrivateAssetsPanel(
+                repository = repository,
+                onExit = { privateMode = false },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .consumeWindowInsets(padding)
+            )
+        } else {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -175,21 +203,23 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (showLedger) {
-                    item(key = "ledger-month") {
+                    item(key = "ledger-day") {
                         if (zzz) {
                             ZzzVoidHunterLedgerHeader(
-                                monthText = "${state.year}年${state.month}月",
-                                canGoNext = canGoNext,
-                                onPrevious = viewModel::previousMonth,
-                                onNext = viewModel::nextMonth
+                                dateText = ledgerDayText(ledger.date, compact = true),
+                                canGoNext = canGoNextDay,
+                                onPrevious = viewModel::previousDay,
+                                onNext = viewModel::nextDay
                             )
                         } else {
-                            MonthPicker(
-                                text = "${state.year}年${state.month}月",
-                                canGoNext = canGoNext,
-                                onPrevious = viewModel::previousMonth,
-                                onNext = viewModel::nextMonth,
-                                color = MaterialTheme.colorScheme.onSurface
+                            PeriodPicker(
+                                text = ledgerDayText(ledger.date, compact = false),
+                                canGoNext = canGoNextDay,
+                                onPrevious = viewModel::previousDay,
+                                onNext = viewModel::nextDay,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                previousDescription = "前一天",
+                                nextDescription = "后一天"
                             )
                         }
                     }
@@ -216,6 +246,7 @@ fun HomeScreen(
                 }
                 item(key = "records-header") {
                     RecordListHeader(
+                        title = if (showLedger) "当日流水" else "最近流水",
                         showFilters = showFilters,
                         filterActive = state.filterActive,
                         onToggleFilters = { showFilters = !showFilters },
@@ -225,38 +256,90 @@ fun HomeScreen(
                         onFilter = viewModel::setFilterType
                     )
                 }
-                if (state.days.isEmpty()) {
-                    item(key = "empty") {
-                        val emptyMsg = if (state.monthEmpty) {
-                            if (showLedger) "本月暂无账目" else "本月暂无账目，点击「记一笔」开始记录"
-                        } else {
-                            "没有符合条件的账目"
+                if (showLedger) {
+                    if (ledger.records.isEmpty()) {
+                        item(key = "empty") {
+                            EmptyRecordsMessage(
+                                message = if (state.filterActive) "没有符合条件的账目" else "当天暂无账目",
+                                zzz = zzz
+                            )
                         }
-                        if (zzz) {
-                            ZzzEmptyState(text = emptyMsg)
-                        } else {
-                            Text(
-                                text = emptyMsg,
-                                modifier = Modifier.fillMaxWidth().padding(24.dp),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center
+                    } else {
+                        item(key = "ledger-summary") {
+                            DayHeader(
+                                date = ledger.date,
+                                incomeCents = ledger.incomeCents,
+                                expenseCents = ledger.expenseCents
+                            )
+                        }
+                        items(ledger.records, key = { "tx-${it.id}" }) { record ->
+                            RecordRow(
+                                record = record,
+                                translucent = zzz,
+                                onClick = { onEditRecord(record.id) }
+                            )
+                        }
+                    }
+                } else {
+                    if (state.days.isEmpty()) {
+                        item(key = "empty") {
+                            EmptyRecordsMessage(
+                                message = if (state.monthEmpty) {
+                                    "本月暂无账目，点击「记一笔」开始记录"
+                                } else {
+                                    "没有符合条件的账目"
+                                },
+                                zzz = zzz
+                            )
+                        }
+                    }
+                    state.days.forEach { day ->
+                        item(key = "day-${day.date}") {
+                            DayHeader(
+                                date = day.date,
+                                incomeCents = day.incomeCents,
+                                expenseCents = day.expenseCents
+                            )
+                        }
+                        items(day.records, key = { "tx-${it.id}" }) { record ->
+                            RecordRow(
+                                record = record,
+                                translucent = zzz && showLedger,
+                                onClick = { onEditRecord(record.id) }
                             )
                         }
                     }
                 }
-                state.days.forEach { day ->
-                    item(key = "day-${day.date}") { DayHeader(day) }
-                    items(day.records, key = { "tx-${it.id}" }) { record ->
-                        RecordRow(
-                            record = record,
-                            translucent = zzz && showLedger,
-                            onClick = { onEditRecord(record.id) }
-                        )
-                    }
-                }
             }
         }
+        }
+    }
+}
+
+/** 账单页日期文案：ZZZ 用紧凑点分格式，其余主题用中文年月日。 */
+private fun ledgerDayText(date: LocalDate, compact: Boolean): String {
+    val weekday = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.CHINA)
+    return if (compact) {
+        val month = date.monthValue.toString().padStart(2, '0')
+        val day = date.dayOfMonth.toString().padStart(2, '0')
+        "${date.year}.$month.$day $weekday"
+    } else {
+        "${date.year}年${date.monthValue}月${date.dayOfMonth}日 $weekday"
+    }
+}
+
+@Composable
+private fun EmptyRecordsMessage(message: String, zzz: Boolean) {
+    if (zzz) {
+        ZzzEmptyState(text = message)
+    } else {
+        Text(
+            text = message,
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -308,10 +391,10 @@ private fun ZzzVoidHunterBackdrop(modifier: Modifier = Modifier) {
     }
 }
 
-/** 账单页顶部的角色透视窗 + 虚狩「挽昼」铭牌 + 月份切换胶囊。 */
+/** 账单页顶部的角色透视窗 + 虚狩「挽昼」铭牌 + 日期切换胶囊。 */
 @Composable
 private fun ZzzVoidHunterLedgerHeader(
-    monthText: String,
+    dateText: String,
     canGoNext: Boolean,
     onPrevious: () -> Unit,
     onNext: () -> Unit
@@ -359,10 +442,12 @@ private fun ZzzVoidHunterLedgerHeader(
             }
         }
         ZzzMonthPill(
-            text = monthText,
+            text = dateText,
             canGoNext = canGoNext,
             onPrevious = onPrevious,
-            onNext = onNext
+            onNext = onNext,
+            previousDescription = "前一天",
+            nextDescription = "后一天"
         )
     }
 }
@@ -371,7 +456,9 @@ private fun ZzzVoidHunterLedgerHeader(
 private fun HomeHeader(
     onManageCategories: () -> Unit,
     onOpenBackup: () -> Unit,
-    onOpenTheme: () -> Unit
+    onOpenTheme: () -> Unit,
+    privateMode: Boolean,
+    onTogglePrivateMode: () -> Unit
 ) {
     val theme = LocalAppThemeStyle.current
     val zzz = theme == AppThemeStyle.ZENLESS
@@ -412,7 +499,10 @@ private fun HomeHeader(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    ZzzRecPill(label = "REC", dotColor = ZzzSignalOrange)
+                    ZzzRecPill(
+                        label = if (privateMode) "PRIVATE" else "REC",
+                        dotColor = ZzzSignalOrange
+                    )
                 }
             } else {
                 Text(
@@ -433,7 +523,9 @@ private fun HomeHeader(
                         onDismissRequest = { menuExpanded = false },
                         onManageCategories = onManageCategories,
                         onOpenBackup = onOpenBackup,
-                        onOpenTheme = onOpenTheme
+                        onOpenTheme = onOpenTheme,
+                        privateMode = privateMode,
+                        onTogglePrivateMode = onTogglePrivateMode
                     )
                 } else {
                     IconButton(onClick = { menuExpanded = true }) {
@@ -443,6 +535,13 @@ private fun HomeHeader(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false }
                     ) {
+                        DropdownMenuItem(
+                            text = { Text(if (privateMode) "退出私密模式" else "私密模式") },
+                            onClick = {
+                                menuExpanded = false
+                                onTogglePrivateMode()
+                            }
+                        )
                         DropdownMenuItem(
                             text = { Text("分类管理") },
                             onClick = {
@@ -575,7 +674,9 @@ private fun ZzzQuickMenuPopup(
     onDismissRequest: () -> Unit,
     onManageCategories: () -> Unit,
     onOpenBackup: () -> Unit,
-    onOpenTheme: () -> Unit
+    onOpenTheme: () -> Unit,
+    privateMode: Boolean,
+    onTogglePrivateMode: () -> Unit
 ) {
     if (!expanded) return
     val offsetY = with(LocalDensity.current) { 46.dp.roundToPx() }
@@ -645,7 +746,7 @@ private fun ZzzQuickMenuPopup(
                 }
             }
 
-            // 3 个绝区零机能菜单项
+            // 4 个绝区零机能菜单项
             Column(
                 modifier = Modifier.fillMaxWidth().padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -681,6 +782,17 @@ private fun ZzzQuickMenuPopup(
                     onClick = {
                         onDismissRequest()
                         onOpenTheme()
+                    }
+                )
+                ZzzMenuActionRow(
+                    index = "04",
+                    title = if (privateMode) "退出私密模式" else "私密模式",
+                    subtitle = if (privateMode) "PRIVATE // 返回普通首页" else "PRIVATE // 财产信息",
+                    accent = if (privateMode) ZzzSignalOrange else ZzzCyan,
+                    iconType = 3,
+                    onClick = {
+                        onDismissRequest()
+                        onTogglePrivateMode()
                     }
                 )
             }
@@ -781,12 +893,32 @@ private fun ZzzMenuActionRow(
                         drawCircle(accent, 2.dp.toPx(), Offset(size.width * 0.36f, size.height * 0.5f), style = Stroke(sw * 0.85f))
                         drawCircle(accent, 2.dp.toPx(), Offset(size.width * 0.64f, size.height * 0.5f), style = Stroke(sw * 0.85f))
                     }
-                    else -> {
+                    2 -> {
                         // 棱镜/皮肤色块符号
                         val cx = size.width / 2f
                         val cy = size.height / 2f
                         drawCircle(accent, size.minDimension * 0.36f, Offset(cx, cy), style = Stroke(sw))
                         drawCircle(accent, size.minDimension * 0.15f, Offset(cx, cy))
+                    }
+                    else -> {
+                        // 私密模式锁形符号
+                        drawRoundRect(
+                            color = accent,
+                            topLeft = Offset(size.width * 0.2f, size.height * 0.46f),
+                            size = Size(size.width * 0.6f, size.height * 0.42f),
+                            cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()),
+                            style = Stroke(sw)
+                        )
+                        drawArc(
+                            color = accent,
+                            startAngle = 180f,
+                            sweepAngle = 180f,
+                            useCenter = false,
+                            topLeft = Offset(size.width * 0.3f, size.height * 0.12f),
+                            size = Size(size.width * 0.4f, size.height * 0.5f),
+                            style = Stroke(sw)
+                        )
+                        drawCircle(accent, 1.6.dp.toPx(), Offset(size.width * 0.5f, size.height * 0.64f))
                     }
                 }
             }
@@ -825,6 +957,7 @@ private fun ZzzMenuActionRow(
 
 @Composable
 private fun RecordListHeader(
+    title: String,
     showFilters: Boolean,
     filterActive: Boolean,
     onToggleFilters: () -> Unit,
@@ -843,7 +976,7 @@ private fun RecordListHeader(
         ) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (zzz) {
-                    LedgerSectionLabel("最近流水")
+                    LedgerSectionLabel(title)
                 } else {
                     val titlePlate = if (theme == AppThemeStyle.GENSHIN) {
                         Modifier.background(theme.surface, shape)
@@ -851,7 +984,7 @@ private fun RecordListHeader(
                         Modifier
                     }
                     Text(
-                        "最近流水",
+                        title,
                         modifier = titlePlate.padding(horizontal = 10.dp, vertical = 4.dp),
                         style = homeTitleStyle(theme, section = true),
                         color = theme.text
@@ -951,13 +1084,13 @@ private fun RecordListHeader(
 }
 
 @Composable
-private fun DayHeader(day: DayGroup) {
+private fun DayHeader(date: LocalDate, incomeCents: Long, expenseCents: Long) {
     val zzz = LocalAppThemeStyle.current == AppThemeStyle.ZENLESS
     val colors = MaterialTheme.colorScheme
-    val weekday = day.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.CHINA)
+    val weekday = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.CHINA)
     val totals = buildList {
-        if (day.incomeCents > 0) add("收 ${day.incomeText.asYuan()}")
-        if (day.expenseCents > 0) add("支 ${day.expenseText.asYuan()}")
+        if (incomeCents > 0) add("收 ${Money.format(incomeCents).asYuan()}")
+        if (expenseCents > 0) add("支 ${Money.format(expenseCents).asYuan()}")
     }
     Row(
         modifier = Modifier
@@ -975,7 +1108,7 @@ private fun DayHeader(day: DayGroup) {
             )
         }
         Text(
-            "${day.date.monthValue}月${day.date.dayOfMonth}日 $weekday",
+            "${date.monthValue}月${date.dayOfMonth}日 $weekday",
             modifier = Modifier.weight(1f),
             style = if (zzz) {
                 ZzzItalicDisplayStyle.copy(fontSize = 13.sp, shadow = ZzzTitleShadow)

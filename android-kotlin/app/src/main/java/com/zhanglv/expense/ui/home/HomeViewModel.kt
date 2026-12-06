@@ -32,6 +32,18 @@ data class DayGroup(
     val expenseText: String get() = Money.format(expenseCents)
 }
 
+/** 账单页（按天）状态：某一天的账目与当日收支合计（单位：分）。 */
+data class LedgerDayState(
+    val date: LocalDate = LocalDate.now(),
+    val incomeCents: Long = 0L,
+    val expenseCents: Long = 0L,
+    val records: List<TransactionRecord> = emptyList()
+) {
+    val incomeText: String get() = Money.format(incomeCents)
+    val expenseText: String get() = Money.format(expenseCents)
+    val count: Int get() = records.size
+}
+
 data class HomeUiState(
     val year: Int = LocalDate.now().year,
     val month: Int = LocalDate.now().monthValue,
@@ -52,9 +64,11 @@ class HomeViewModel(private val repository: LedgerRepository) : ViewModel() {
     private data class Query(val ym: YearMonth, val type: Int, val keyword: String)
 
     private val today: YearMonth = YearMonth.now()
+    private val todayDate: LocalDate = LocalDate.now()
     private val currentMonth = MutableStateFlow(today)
     private val filterTypeFlow = MutableStateFlow(TYPE_ALL)
     private val keywordInput = MutableStateFlow("")
+    private val ledgerDay = MutableStateFlow(todayDate)
 
     /** 输入防抖：非空关键词延迟 260ms 再触发查询，清空立即生效。 */
     private val debouncedKeyword = keywordInput.mapLatest { keyword ->
@@ -73,6 +87,41 @@ class HomeViewModel(private val repository: LedgerRepository) : ViewModel() {
     val canGoNextMonth: StateFlow<Boolean> = currentMonth
         .map { it < today }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** 是否允许前进到下一天（不超过今天）。 */
+    val canGoNextDay: StateFlow<Boolean> = ledgerDay
+        .map { it < todayDate }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** 账单页按天浏览：选中日期的账目与当日合计，跟随搜索/类型筛选。 */
+    val ledgerState: StateFlow<LedgerDayState> = combine(
+        ledgerDay,
+        filterTypeFlow,
+        debouncedKeyword
+    ) { day, type, keyword ->
+        Triple(day, type, keyword.trim())
+    }.flatMapLatest { (day, type, keyword) ->
+        repository.observeDayFiltered(day, type, keyword).map { records ->
+            var income = 0L
+            var expense = 0L
+            records.forEach { record ->
+                when (record.type) {
+                    TxType.INCOME -> income += record.amountCents
+                    TxType.EXPENSE -> expense += record.amountCents
+                }
+            }
+            LedgerDayState(
+                date = day,
+                incomeCents = income,
+                expenseCents = expense,
+                records = records
+            )
+        }
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        LedgerDayState(date = todayDate)
+    )
 
     private val queryFlow = combine(currentMonth, filterTypeFlow, debouncedKeyword) { ym, type, keyword ->
         Query(ym, type, keyword.trim())
@@ -102,6 +151,14 @@ class HomeViewModel(private val repository: LedgerRepository) : ViewModel() {
 
     fun nextMonth() {
         currentMonth.update { if (it < today) it.plusMonths(1) else it }
+    }
+
+    fun previousDay() {
+        ledgerDay.update { it.minusDays(1) }
+    }
+
+    fun nextDay() {
+        ledgerDay.update { if (it < todayDate) it.plusDays(1) else it }
     }
 
     fun setFilterType(type: Int) {
