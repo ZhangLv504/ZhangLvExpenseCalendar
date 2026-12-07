@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.zhanglv.expense.data.LedgerRepository
+import com.zhanglv.expense.domain.BackupCipher
 import com.zhanglv.expense.domain.BackupCodec
 import com.zhanglv.expense.domain.BackupData
 import kotlinx.coroutines.CancellationException
@@ -25,12 +26,13 @@ class BackupViewModel(private val repository: LedgerRepository) : ViewModel() {
     private val _state = MutableStateFlow(BackupUiState())
     val uiState: StateFlow<BackupUiState> = _state.asStateFlow()
 
-    /** 解析本应用导出的备份文本（generator=kotlin 的新格式）。 */
+    /** 解析备份文本：加密文件先解密；兼容旧版明文备份（自动识别）。 */
     fun prepareImport(raw: String) {
         viewModelScope.launch {
             _state.update { it.copy(busy = true) }
             try {
-                val data = BackupCodec.parse(raw)
+                val json = if (BackupCipher.isEncrypted(raw)) BackupCipher.decrypt(raw) else raw.trimStart('\uFEFF')
+                val data = BackupCodec.parse(json)
                 _state.value = BackupUiState(
                     pending = data,
                     pendingSummary = "分类 ${data.categories.size} 个 · 账目 ${data.transactions.size} 笔 · " +

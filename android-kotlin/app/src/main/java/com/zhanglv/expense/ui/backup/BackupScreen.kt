@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zhanglv.expense.data.LedgerRepository
+import com.zhanglv.expense.domain.BackupCipher
 import com.zhanglv.expense.domain.BackupCodec
 import com.zhanglv.expense.ui.home.ZzzAcidGreen
 import com.zhanglv.expense.ui.home.ZzzRecessed
@@ -76,8 +77,9 @@ fun BackupScreen(
                     withContext(Dispatchers.IO) {
                         val data = repository.exportBackup()
                         val json = BackupCodec.build(data)
+                        val encrypted = BackupCipher.encrypt(json)
                         context.contentResolver.openOutputStream(uri)?.use { stream ->
-                            stream.write(json.toByteArray(Charsets.UTF_8))
+                            stream.write(encrypted.toByteArray(Charsets.UTF_8))
                         } ?: throw IllegalStateException("无法写入所选文件")
                     }
                     viewModel.postMessage("备份已导出")
@@ -143,7 +145,7 @@ fun BackupScreen(
 
             BackupActionCard(
                 title = "导出完整备份",
-                description = "将全部账目、分类、预算与私密资产导出为 JSON 文件，可用于换机或留档。",
+                description = "将全部账目、分类、预算与私密资产加密后导出为 JSON 备份，可用于换机或留档。",
                 buttonText = "导出备份",
                 enabled = !state.busy,
                 onClick = {
@@ -155,7 +157,7 @@ fun BackupScreen(
 
             BackupActionCard(
                 title = "从备份恢复",
-                description = "选择本应用导出的 JSON 备份。恢复会覆盖当前全部账目、分类、预算与私密资产，且不可撤销。",
+                description = "选择本应用导出的加密备份（兼容旧版明文备份）。恢复会覆盖当前全部账目、分类、预算与私密资产，且不可撤销。",
                 buttonText = "选择备份文件",
                 enabled = !state.busy,
                 onClick = {
