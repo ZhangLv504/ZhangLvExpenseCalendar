@@ -1,5 +1,6 @@
 package com.zhanglv.expense.ui.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -7,10 +8,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -47,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.zhanglv.expense.R
 import com.zhanglv.expense.ui.theme.AppThemeStyle
 import com.zhanglv.expense.ui.theme.LocalAppThemeStyle
+import com.zhanglv.expense.ui.voice.VoiceMicIcon
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -56,7 +61,8 @@ internal fun MonthOverview(
     canGoNext: Boolean,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
-    onAddRecord: () -> Unit
+    onAddRecord: () -> Unit,
+    onVoiceRecord: (() -> Unit)? = null
 ) {
     val theme = LocalAppThemeStyle.current
     val panelColor = theme.surface
@@ -114,18 +120,40 @@ internal fun MonthOverview(
                 }
             }
         }
-        Button(
-            onClick = onAddRecord,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 53.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = theme.onAccent),
-            shape = if (theme == AppThemeStyle.STAR_RAIL) RoundedCornerShape(50) else MaterialTheme.shapes.medium
+        val actionShape = if (theme == AppThemeStyle.STAR_RAIL) RoundedCornerShape(50) else MaterialTheme.shapes.medium
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Default.Add, contentDescription = null)
-            Text(
-                "记一笔",
-                modifier = Modifier.padding(start = 6.dp),
-                style = homeTitleStyle(theme, section = true)
-            )
+            Button(
+                onClick = onAddRecord,
+                modifier = Modifier.weight(1f).heightIn(min = 53.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = theme.onAccent),
+                shape = actionShape
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null)
+                Text(
+                    "记一笔",
+                    modifier = Modifier.padding(start = 6.dp),
+                    style = homeTitleStyle(theme, section = true)
+                )
+            }
+            if (onVoiceRecord != null) {
+                OutlinedButton(
+                    onClick = onVoiceRecord,
+                    modifier = Modifier.size(53.dp),
+                    shape = actionShape,
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = theme.surface,
+                        contentColor = theme.accent
+                    ),
+                    border = BorderStroke(1.dp, theme.outline),
+                    contentPadding = PaddingValues(0.dp)
+                ) {
+                    VoiceMicIcon(tint = theme.accent, modifier = Modifier.size(24.dp))
+                }
+            }
         }
     }
 }

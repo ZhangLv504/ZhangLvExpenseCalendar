@@ -7,6 +7,7 @@ import com.zhanglv.expense.data.LedgerRepository
 import com.zhanglv.expense.domain.CategoryRecord
 import com.zhanglv.expense.domain.Money
 import com.zhanglv.expense.domain.TxType
+import com.zhanglv.expense.domain.VoiceDraft
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +30,7 @@ data class EditUiState(
     val date: LocalDate = LocalDate.now(),
     val categories: List<CategoryRecord> = emptyList(),
     val selectedCategoryId: Long? = null,
+    val voiceHint: String? = null,
     val error: String? = null,
     val saving: Boolean = false,
     val finished: Boolean = false
@@ -36,7 +38,8 @@ data class EditUiState(
 
 class EditViewModel(
     private val repository: LedgerRepository,
-    private val recordId: Long
+    private val recordId: Long,
+    initialVoiceDraft: VoiceDraft? = null
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(EditUiState(recordId = recordId))
@@ -47,10 +50,42 @@ class EditViewModel(
     init {
         if (recordId > 0) {
             loadRecord(recordId)
+        } else if (initialVoiceDraft != null) {
+            applyVoiceDraft(initialVoiceDraft)
         } else {
             _state.update { it.copy(loading = false) }
             observeCategories(TxType.EXPENSE)
         }
+    }
+
+    fun applyVoiceDraft(draft: VoiceDraft) {
+        val parts = buildList {
+            val raw = draft.rawText.trim()
+            if (raw.isNotEmpty()) add("识别：「$raw」")
+            if (draft.warnings.isNotEmpty()) add(draft.warnings.joinToString("；"))
+        }
+        val hint = parts.joinToString(" · ").ifEmpty { null }
+        _state.update {
+            it.copy(
+                loading = false,
+                type = draft.type,
+                amountText = draft.amountCents?.let(Money::format).orEmpty(),
+                note = draft.note,
+                date = draft.date ?: LocalDate.now(),
+                selectedCategoryId = null,
+                voiceHint = hint,
+                error = null
+            )
+        }
+        observeCategories(
+            type = draft.type,
+            preferredName = draft.categoryName,
+            allowFallbackFirst = false
+        )
+    }
+
+    fun dismissVoiceHint() {
+        _state.update { it.copy(voiceHint = null) }
     }
 
     fun setType(type: TxType) {
@@ -164,15 +199,26 @@ class EditViewModel(
         }
     }
 
-    private fun observeCategories(type: TxType) {
+    private fun observeCategories(
+        type: TxType,
+        preferredName: String? = null,
+        allowFallbackFirst: Boolean = true
+    ) {
         categoryJob?.cancel()
+        var pendingPreferred = preferredName
         categoryJob = viewModelScope.launch {
             repository.observeCategories(type).collect { list ->
+                val targetPreferred = pendingPreferred
+                pendingPreferred = null
                 _state.update { state ->
+                    val matchedByName = targetPreferred?.let { name ->
+                        list.firstOrNull { it.name == name }?.id
+                    }
                     val keep = state.selectedCategoryId?.takeIf { id -> list.any { it.id == id } }
+                    val fallback = if (allowFallbackFirst) list.firstOrNull()?.id else null
                     state.copy(
                         categories = list,
-                        selectedCategoryId = keep ?: list.firstOrNull()?.id
+                        selectedCategoryId = matchedByName ?: keep ?: fallback
                     )
                 }
             }
@@ -182,10 +228,11 @@ class EditViewModel(
 
 class EditViewModelFactory(
     private val repository: LedgerRepository,
-    private val recordId: Long
+    private val recordId: Long,
+    private val initialVoiceDraft: VoiceDraft? = null
 ) : ViewModelProvider.Factory {
 
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
-        EditViewModel(repository, recordId) as T
+        EditViewModel(repository, recordId, initialVoiceDraft) as T
 }

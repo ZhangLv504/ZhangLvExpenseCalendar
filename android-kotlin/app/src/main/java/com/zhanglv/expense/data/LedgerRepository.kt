@@ -40,6 +40,10 @@ class LedgerRepository(
     fun observeCategories(type: TxType): Flow<List<CategoryRecord>> =
         categoryDao.observeByType(type.code).map { rows -> rows.map { it.toRecord() } }
 
+    /** 一次性读取全部分类（供语音记账构建分类白名单）。 */
+    suspend fun getAllCategoriesOnce(): List<CategoryRecord> =
+        categoryDao.getAllOnce().map { it.toRecord() }
+
     /**
      * 带筛选的月度账目：type 传 -1 表示全部类型；keyword 在分类名与备注中做包含匹配。
      * 通配符在此转义，避免用户输入的 % 与 _ 影响匹配范围。

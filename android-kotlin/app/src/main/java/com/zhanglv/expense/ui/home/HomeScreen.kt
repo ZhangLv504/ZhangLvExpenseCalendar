@@ -98,10 +98,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zhanglv.expense.R
 import com.zhanglv.expense.data.LedgerRepository
+import com.zhanglv.expense.data.VoiceSettings
 import com.zhanglv.expense.domain.Money
 import com.zhanglv.expense.domain.TransactionRecord
 import com.zhanglv.expense.domain.TxType
+import com.zhanglv.expense.speech.CloudVoiceService
+import com.zhanglv.expense.speech.VoiceDraftHolder
 import com.zhanglv.expense.ui.assets.PrivateAssetsPanel
+import com.zhanglv.expense.ui.voice.VoiceCaptureDialog
+import com.zhanglv.expense.ui.voice.VoiceMicIcon
 import com.zhanglv.expense.ui.theme.AppThemeStyle
 import com.zhanglv.expense.ui.theme.LedgerSectionLabel
 import com.zhanglv.expense.ui.theme.LedgerTextField
@@ -134,6 +139,10 @@ fun HomeScreen(
     onOpenTheme: () -> Unit,
     onOpenCalendar: (year: Int, month: Int) -> Unit,
     onOpenStats: (year: Int, month: Int) -> Unit,
+    voiceSettings: VoiceSettings? = null,
+    voiceDraftHolder: VoiceDraftHolder? = null,
+    cloudVoiceService: CloudVoiceService? = null,
+    onOpenVoiceSettings: () -> Unit = {},
     viewModel: HomeViewModel = viewModel(factory = HomeViewModelFactory(repository))
 ) {
     val zzz = LocalAppThemeStyle.current == AppThemeStyle.ZENLESS
@@ -149,6 +158,12 @@ fun HomeScreen(
     var showLedger by rememberSaveable { mutableStateOf(false) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var privateMode by rememberSaveable { mutableStateOf(false) }
+    var showVoiceDialog by remember { mutableStateOf(false) }
+    val onVoiceRecord: (() -> Unit)? = if (voiceSettings != null && cloudVoiceService != null) {
+        { showVoiceDialog = true }
+    } else {
+        null
+    }
     BackHandler(enabled = showLedger && !privateMode) { showLedger = false }
     BackHandler(enabled = privateMode) { privateMode = false }
     // 账单页按天浏览时，统计/日历跟随正在查看的那一天所属月份。
@@ -161,6 +176,7 @@ fun HomeScreen(
                 onManageCategories = onManageCategories,
                 onOpenBackup = onOpenBackup,
                 onOpenTheme = onOpenTheme,
+                onOpenVoiceSettings = onOpenVoiceSettings,
                 privateMode = privateMode,
                 onTogglePrivateMode = {
                     privateMode = !privateMode
@@ -237,6 +253,7 @@ fun HomeScreen(
                             onPrevious = viewModel::previousMonth,
                             onNext = viewModel::nextMonth,
                             onAddRecord = onAddRecord,
+                            onVoiceRecord = onVoiceRecord,
                             updateReminder = updateReminder
                         )
                     }
@@ -247,7 +264,8 @@ fun HomeScreen(
                             canGoNext = canGoNext,
                             onPrevious = viewModel::previousMonth,
                             onNext = viewModel::nextMonth,
-                            onAddRecord = onAddRecord
+                            onAddRecord = onAddRecord,
+                            onVoiceRecord = onVoiceRecord
                         )
                     }
                 }
@@ -320,6 +338,21 @@ fun HomeScreen(
             }
         }
         }
+    }
+
+    if (showVoiceDialog && voiceSettings != null && cloudVoiceService != null) {
+        VoiceCaptureDialog(
+            voiceSettings = voiceSettings,
+            cloudVoiceService = cloudVoiceService,
+            repository = repository,
+            onDraftReady = { draft ->
+                showVoiceDialog = false
+                voiceDraftHolder?.submit(draft)
+                onAddRecord()
+            },
+            onOpenSettings = onOpenVoiceSettings,
+            onDismiss = { showVoiceDialog = false }
+        )
     }
 }
 
@@ -464,6 +497,7 @@ private fun HomeHeader(
     onManageCategories: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenTheme: () -> Unit,
+    onOpenVoiceSettings: () -> Unit,
     privateMode: Boolean,
     onTogglePrivateMode: () -> Unit
 ) {
@@ -531,6 +565,7 @@ private fun HomeHeader(
                         onManageCategories = onManageCategories,
                         onOpenBackup = onOpenBackup,
                         onOpenTheme = onOpenTheme,
+                        onOpenVoiceSettings = onOpenVoiceSettings,
                         privateMode = privateMode,
                         onTogglePrivateMode = onTogglePrivateMode
                     )
@@ -568,6 +603,13 @@ private fun HomeHeader(
                             onClick = {
                                 menuExpanded = false
                                 onOpenTheme()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("语音设置") },
+                            onClick = {
+                                menuExpanded = false
+                                onOpenVoiceSettings()
                             }
                         )
                     }
@@ -682,6 +724,7 @@ private fun ZzzQuickMenuPopup(
     onManageCategories: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenTheme: () -> Unit,
+    onOpenVoiceSettings: () -> Unit,
     privateMode: Boolean,
     onTogglePrivateMode: () -> Unit
 ) {
@@ -802,6 +845,17 @@ private fun ZzzQuickMenuPopup(
                         onTogglePrivateMode()
                     }
                 )
+                ZzzMenuActionRow(
+                    index = "05",
+                    title = "语音设置",
+                    subtitle = "VOICE // 硅基流动识别",
+                    accent = ZzzAcidGreen,
+                    iconType = 4,
+                    onClick = {
+                        onDismissRequest()
+                        onOpenVoiceSettings()
+                    }
+                )
             }
 
             // 菜单底注条
@@ -907,7 +961,7 @@ private fun ZzzMenuActionRow(
                         drawCircle(accent, size.minDimension * 0.36f, Offset(cx, cy), style = Stroke(sw))
                         drawCircle(accent, size.minDimension * 0.15f, Offset(cx, cy))
                     }
-                    else -> {
+                    3 -> {
                         // 私密模式锁形符号
                         drawRoundRect(
                             color = accent,
@@ -926,6 +980,32 @@ private fun ZzzMenuActionRow(
                             style = Stroke(sw)
                         )
                         drawCircle(accent, 1.6.dp.toPx(), Offset(size.width * 0.5f, size.height * 0.64f))
+                    }
+                    else -> {
+                        // 语音麦克风轮廓符号
+                        drawRoundRect(
+                            color = accent,
+                            topLeft = Offset(size.width * 0.34f, size.height * 0.12f),
+                            size = Size(size.width * 0.32f, size.height * 0.44f),
+                            cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+                            style = Stroke(sw)
+                        )
+                        drawArc(
+                            color = accent,
+                            startAngle = 0f,
+                            sweepAngle = 180f,
+                            useCenter = false,
+                            topLeft = Offset(size.width * 0.22f, size.height * 0.26f),
+                            size = Size(size.width * 0.56f, size.height * 0.44f),
+                            style = Stroke(sw, cap = StrokeCap.Round)
+                        )
+                        drawLine(
+                            accent,
+                            Offset(size.width * 0.5f, size.height * 0.70f),
+                            Offset(size.width * 0.5f, size.height * 0.88f),
+                            strokeWidth = sw,
+                            cap = StrokeCap.Round
+                        )
                     }
                 }
             }
@@ -1431,6 +1511,7 @@ private fun ZzzMonthOverview(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onAddRecord: () -> Unit,
+    onVoiceRecord: (() -> Unit)? = null,
     updateReminder: Boolean
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1441,7 +1522,18 @@ private fun ZzzMonthOverview(
             onNext = onNext,
             updateReminder = updateReminder
         )
-        ZzzAddRecordButton(onClick = onAddRecord)
+        if (onVoiceRecord != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ZzzAddRecordButton(onClick = onAddRecord, modifier = Modifier.weight(1f))
+                ZzzVoiceRecordButton(onClick = onVoiceRecord)
+            }
+        } else {
+            ZzzAddRecordButton(onClick = onAddRecord, modifier = Modifier.fillMaxWidth())
+        }
     }
 }
 
@@ -1704,10 +1796,13 @@ private fun ZzzSummaryCabin(
 }
 
 @Composable
-private fun ZzzAddRecordButton(onClick: () -> Unit) {
+private fun ZzzAddRecordButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     ZzzPressButton(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
         minHeight = 60.dp,
         contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp)
     ) {
@@ -1735,6 +1830,51 @@ private fun ZzzAddRecordButton(onClick: () -> Unit) {
             text = "»",
             style = ZzzItalicDisplayStyle.copy(fontSize = 22.sp),
             color = ZzzBorderHard
+        )
+    }
+}
+
+@Composable
+private fun ZzzVoiceRecordButton(onClick: () -> Unit) {
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.94f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "zzz voice btn scale"
+    )
+    Box(
+        modifier = Modifier
+            .size(60.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .zzzHardShadow(ZzzTagShape, 3.dp)
+            .clip(ZzzTagShape)
+            .background(ZzzSurfaceHigh)
+            .zzzHardwareBorder(
+                shape = ZzzTagShape,
+                outerColor = ZzzBorderHard,
+                innerColor = ZzzSignalOrange,
+                outerWidth = 2.dp,
+                innerWidth = 1.5.dp
+            )
+            .clickable(
+                interactionSource = interactions,
+                indication = null,
+                role = Role.Button,
+                onClickLabel = "语音记账",
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        VoiceMicIcon(
+            tint = ZzzSignalOrange,
+            modifier = Modifier.size(26.dp)
         )
     }
 }

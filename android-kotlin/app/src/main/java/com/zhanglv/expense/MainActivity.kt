@@ -24,6 +24,7 @@ import com.zhanglv.expense.ui.stats.StatsScreen
 import com.zhanglv.expense.ui.theme.AppThemeStyle
 import com.zhanglv.expense.ui.theme.ThemeScreen
 import com.zhanglv.expense.ui.theme.ZhangLvTheme
+import com.zhanglv.expense.ui.voice.VoiceSettingsScreen
 
 class MainActivity : ComponentActivity() {
 
@@ -32,6 +33,9 @@ class MainActivity : ComponentActivity() {
         val container = (application as ZhangLvApp).container
         val repository = container.repository
         val settings = container.settings
+        val voiceSettings = container.voiceSettings
+        val voiceDraftHolder = container.voiceDraftHolder
+        val cloudVoiceService = container.cloudVoiceService
 
         setContent {
             val themeStyle by settings.themeStyle.collectAsStateWithLifecycle()
@@ -56,7 +60,11 @@ class MainActivity : ComponentActivity() {
                             },
                             onOpenStats = { year, month ->
                                 navController.navigate("${Route.STATS}/$year/$month")
-                            }
+                            },
+                            voiceSettings = voiceSettings,
+                            voiceDraftHolder = voiceDraftHolder,
+                            cloudVoiceService = cloudVoiceService,
+                            onOpenVoiceSettings = { navController.navigate(Route.VOICE_SETTINGS) }
                         )
                     }
                     composable(
@@ -67,6 +75,17 @@ class MainActivity : ComponentActivity() {
                         EditScreen(
                             repository = repository,
                             recordId = recordId,
+                            onBack = { navController.popBackStack() },
+                            voiceSettings = voiceSettings,
+                            voiceDraftHolder = voiceDraftHolder,
+                            cloudVoiceService = cloudVoiceService,
+                            onOpenVoiceSettings = { navController.navigate(Route.VOICE_SETTINGS) }
+                        )
+                    }
+                    composable(Route.VOICE_SETTINGS) {
+                        VoiceSettingsScreen(
+                            voiceSettings = voiceSettings,
+                            cloudVoiceService = cloudVoiceService,
                             onBack = { navController.popBackStack() }
                         )
                     }
@@ -160,5 +179,6 @@ class MainActivity : ComponentActivity() {
         const val STATS = "stats"
         const val CHARTS = "charts"
         const val CALENDAR = "calendar"
+        const val VOICE_SETTINGS = "voice_settings"
     }
 }

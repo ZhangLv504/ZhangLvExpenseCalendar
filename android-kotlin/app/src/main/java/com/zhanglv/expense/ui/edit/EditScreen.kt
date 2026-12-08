@@ -1,5 +1,7 @@
 package com.zhanglv.expense.ui.edit
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -19,8 +22,10 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -32,14 +37,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zhanglv.expense.data.LedgerRepository
+import com.zhanglv.expense.data.VoiceSettings
 import com.zhanglv.expense.domain.DateUtil
 import com.zhanglv.expense.domain.TxType
+import com.zhanglv.expense.speech.CloudVoiceService
+import com.zhanglv.expense.speech.VoiceDraftHolder
+import com.zhanglv.expense.ui.home.ZzzAcidGreen
+import com.zhanglv.expense.ui.home.ZzzCrtScreen
+import com.zhanglv.expense.ui.home.ZzzInkWhite
 import com.zhanglv.expense.ui.home.ZzzPanelShape
+import com.zhanglv.expense.ui.home.ZzzSlotShape
 import com.zhanglv.expense.ui.home.zzzWallpaper
 import com.zhanglv.expense.ui.theme.LedgerActionBar
 import com.zhanglv.expense.ui.theme.LedgerButton
@@ -49,8 +63,12 @@ import com.zhanglv.expense.ui.theme.LedgerOutlineButton
 import com.zhanglv.expense.ui.theme.LedgerSectionLabel
 import com.zhanglv.expense.ui.theme.LedgerTextField
 import com.zhanglv.expense.ui.theme.LedgerTopBar
+import com.zhanglv.expense.ui.theme.ZzzCircleIconButton
+import com.zhanglv.expense.ui.theme.ZzzMonoTagStyle
 import com.zhanglv.expense.ui.theme.ZzzSegmentedRail
 import com.zhanglv.expense.ui.theme.isZzzTheme
+import com.zhanglv.expense.ui.voice.VoiceCaptureDialog
+import com.zhanglv.expense.ui.voice.VoiceMicIcon
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -60,14 +78,27 @@ fun EditScreen(
     repository: LedgerRepository,
     recordId: Long,
     onBack: () -> Unit,
+    voiceSettings: VoiceSettings? = null,
+    voiceDraftHolder: VoiceDraftHolder? = null,
+    cloudVoiceService: CloudVoiceService? = null,
+    onOpenVoiceSettings: () -> Unit = {},
     viewModel: EditViewModel = viewModel(
         key = "edit-$recordId",
-        factory = EditViewModelFactory(repository, recordId)
+        factory = EditViewModelFactory(
+            repository = repository,
+            recordId = recordId,
+            initialVoiceDraft = remember(recordId) {
+                if (recordId <= 0) voiceDraftHolder?.take() else null
+            }
+        )
     )
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showDatePicker by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showVoiceDialog by remember { mutableStateOf(false) }
+    val zzz = isZzzTheme
+    val voiceAvailable = !state.isEditing && voiceSettings != null && cloudVoiceService != null
 
     LaunchedEffect(state.finished) {
         if (state.finished) onBack()
@@ -78,7 +109,26 @@ fun EditScreen(
             LedgerTopBar(
                 title = if (state.isEditing) "编辑账目" else "记一笔",
                 subtitle = if (state.isEditing) "HDD // EDIT" else "HDD // NEW",
-                onBack = onBack
+                onBack = onBack,
+                actions = {
+                    if (voiceAvailable) {
+                        if (zzz) {
+                            ZzzCircleIconButton(onClick = { showVoiceDialog = true }) {
+                                VoiceMicIcon(
+                                    tint = ZzzAcidGreen,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                        } else {
+                            IconButton(onClick = { showVoiceDialog = true }) {
+                                VoiceMicIcon(
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             )
         },
         bottomBar = {
@@ -123,13 +173,64 @@ fun EditScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (isZzzTheme) Modifier.zzzWallpaper() else Modifier)
+                    .then(if (zzz) Modifier.zzzWallpaper() else Modifier)
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                if (isZzzTheme) {
+                state.voiceHint?.let { hint ->
+                    if (zzz) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(ZzzSlotShape)
+                                .background(ZzzCrtScreen)
+                                .border(1.dp, ZzzAcidGreen.copy(alpha = 0.55f), ZzzSlotShape)
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "VOICE",
+                                style = ZzzMonoTagStyle.copy(fontSize = 10.sp),
+                                color = ZzzAcidGreen
+                            )
+                            Text(
+                                text = hint,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ZzzInkWhite,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = viewModel::dismissVoiceHint) {
+                                Text("知道了")
+                            }
+                        }
+                    } else {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.secondaryContainer
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = hint,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = viewModel::dismissVoiceHint) {
+                                    Text("关闭")
+                                }
+                            }
+                        }
+                    }
+                }
+                if (zzz) {
                     ZzzSegmentedRail(
                         options = listOf(
                             TxType.EXPENSE to "支出",
@@ -260,6 +361,20 @@ fun EditScreen(
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) { Text("取消") }
             }
+        )
+    }
+
+    if (showVoiceDialog && voiceSettings != null && cloudVoiceService != null) {
+        VoiceCaptureDialog(
+            voiceSettings = voiceSettings,
+            cloudVoiceService = cloudVoiceService,
+            repository = repository,
+            onDraftReady = { draft ->
+                showVoiceDialog = false
+                viewModel.applyVoiceDraft(draft)
+            },
+            onOpenSettings = onOpenVoiceSettings,
+            onDismiss = { showVoiceDialog = false }
         )
     }
 }

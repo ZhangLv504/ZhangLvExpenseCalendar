@@ -91,6 +91,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextGeometricTransform
 import androidx.compose.ui.text.style.TextOverflow
@@ -1302,7 +1303,8 @@ internal fun LedgerTextField(
     singleLine: Boolean = false,
     minLines: Int = 1,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    trailingIcon: (@Composable () -> Unit)? = null
+    trailingIcon: (@Composable () -> Unit)? = null,
+    visualTransformation: VisualTransformation = VisualTransformation.None
 ) {
     val zzz = isZzzTheme
     OutlinedTextField(
@@ -1314,6 +1316,7 @@ internal fun LedgerTextField(
         minLines = minLines,
         keyboardOptions = keyboardOptions,
         trailingIcon = trailingIcon,
+        visualTransformation = visualTransformation,
         shape = if (zzz) ZzzInputShape else OutlinedTextFieldDefaults.shape,
         colors = if (zzz) {
             OutlinedTextFieldDefaults.colors(
