@@ -10,6 +10,7 @@ dist/*
 .vscode/
 .workbuddy/
 .cache/
+/android-kotlin/speech-deps/
 .screenshots/
 # 用户反馈截图目录（本地交流用，不入库）
 pics/

@@ -34,11 +34,14 @@ data class VoiceApiUsage(
     val estimatedYuan: BigDecimal? = null
 )
 
+data class LocalTranscription(val model: String, val durationMs: Long)
+
 data class VoiceUsage(
     val id: String,
     val startedAtMs: Long,
     val parsing: VoiceParsing? = null,
-    val calls: List<VoiceApiUsage> = emptyList()
+    val calls: List<VoiceApiUsage> = emptyList(),
+    val localTranscription: LocalTranscription? = null
 )
 
 /** 按请求更新同一条识别记录，取消草稿或重试时也能保留已完成的云端用量。 */
@@ -47,6 +50,12 @@ class VoiceUsageRecorder(private val persist: (VoiceUsage) -> Unit) {
 
     @Synchronized
     fun snapshot(): VoiceUsage = current
+
+    @Synchronized
+    fun recordLocalTranscription(transcription: LocalTranscription) {
+        current = current.copy(localTranscription = transcription)
+        persist(current)
+    }
 
     @Synchronized
     fun record(call: VoiceApiUsage) {
@@ -67,19 +76,6 @@ object VoicePricing {
     private val RATE = Regex("""\d{1,9}(\.\d{1,9})?""")
 
     fun parseRate(text: String): BigDecimal? = text.trim().takeIf(RATE::matches)?.toBigDecimalOrNull()
-
-    fun transcription(
-        baseUrl: String,
-        model: String,
-        durationMs: Long,
-        customRate: String
-    ): BigDecimal? {
-        val price = parseRate(customRate) ?: when {
-            baseUrl == SILICONFLOW && model == "Qwen/Qwen3-ASR-1.7B" -> BigDecimal("0.00022")
-            else -> return null
-        }
-        return price.multiply(BigDecimal.valueOf(durationMs)).movePointLeft(3)
-    }
 
     fun model(
         baseUrl: String,

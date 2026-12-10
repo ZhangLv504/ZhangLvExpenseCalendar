@@ -1,6 +1,7 @@
 package com.zhanglv.expense.data
 
 import android.content.Context
+import com.zhanglv.expense.domain.LocalTranscription
 import com.zhanglv.expense.domain.VoiceApiUsage
 import com.zhanglv.expense.domain.VoiceParsing
 import com.zhanglv.expense.domain.VoiceServiceKind
@@ -38,6 +39,9 @@ internal object VoiceUsageJson {
                 .put("id", usage.id)
                 .put("time", usage.startedAtMs)
                 .put("parsing", usage.parsing?.name)
+                .put("localTranscription", usage.localTranscription?.let {
+                    JSONObject().put("model", it.model).put("duration", it.durationMs)
+                })
                 .put("calls", JSONArray().apply {
                     usage.calls.forEach { call ->
                         put(JSONObject()
@@ -67,6 +71,9 @@ internal object VoiceUsageJson {
             id = row.getString("id"),
             startedAtMs = row.getLong("time"),
             parsing = row.opt("parsing")?.toString()?.let(VoiceParsing::valueOf),
+            localTranscription = row.optJSONObject("localTranscription")?.let {
+                LocalTranscription(it.getString("model"), it.getLong("duration"))
+            },
             calls = List(calls.length()) { index ->
                 val call = calls.getJSONObject(index)
                 VoiceApiUsage(

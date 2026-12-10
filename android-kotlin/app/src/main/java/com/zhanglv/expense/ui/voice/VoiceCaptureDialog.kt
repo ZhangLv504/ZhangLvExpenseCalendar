@@ -61,7 +61,7 @@ import com.zhanglv.expense.domain.VoiceDraft
 import com.zhanglv.expense.domain.VoiceDraftBatch
 import com.zhanglv.expense.domain.VoiceUsageRecorder
 import com.zhanglv.expense.speech.AudioRecorder
-import com.zhanglv.expense.speech.CloudVoiceService
+import com.zhanglv.expense.speech.VoiceExpenseService
 import com.zhanglv.expense.ui.home.ZzzAcidGreen
 import com.zhanglv.expense.ui.home.ZzzAlertRed
 import com.zhanglv.expense.ui.home.ZzzBorderHard
@@ -91,6 +91,7 @@ import com.zhanglv.expense.ui.theme.ZzzMonoTagStyle
 import com.zhanglv.expense.ui.theme.ZzzTitleShadow
 import com.zhanglv.expense.ui.theme.isZzzTheme
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -166,7 +167,7 @@ internal fun VoiceMicIcon(
 @Composable
 fun VoiceCaptureDialog(
     voiceSettings: VoiceSettings,
-    cloudVoiceService: CloudVoiceService,
+    voiceExpenseService: VoiceExpenseService,
     repository: LedgerRepository,
     onDraftsReady: (VoiceDraftBatch) -> Unit,
     onOpenSettings: () -> Unit,
@@ -207,15 +208,15 @@ fun VoiceCaptureDialog(
         }
 
         mode = CaptureMode.PROCESSING
-        stageText = "正在转写语音…"
+        stageText = "正在本地转写语音…"
         lastRawText = null
         activeJob?.cancel()
         val usage = voiceSettings.usageHistory.start()
         currentUsage = usage
-        activeJob = scope.launch {
+        activeJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 val categories = repository.getAllCategoriesOnce()
-                val batch = cloudVoiceService.transcribeAndParse(
+                val batch = voiceExpenseService.transcribeAndParse(
                     audioFile = file,
                     durationMs = durationMs,
                     config = config,
@@ -232,6 +233,9 @@ fun VoiceCaptureDialog(
             } catch (e: Exception) {
                 mode = CaptureMode.ERROR
                 errorText = e.message ?: "语音识别失败，请重试"
+            } finally {
+                // 查询分类失败时也要清理尚未交给转写服务的录音。
+                file.delete()
             }
         }
     }
@@ -270,7 +274,7 @@ fun VoiceCaptureDialog(
         activeJob = scope.launch {
             try {
                 val categories = repository.getAllCategoriesOnce()
-                val batch = cloudVoiceService.parseText(
+                val batch = voiceExpenseService.parseText(
                     rawText = clean,
                     config = config,
                     categories = categories,
@@ -329,11 +333,6 @@ fun VoiceCaptureDialog(
     }
 
     LaunchedEffect(Unit) {
-        if (!config.isSttConfigured) {
-            fallbackBanner = "未配置语音识别 API Key，可直接使用文字/输入法语音速记，或前往配置"
-            mode = CaptureMode.TEXT_FALLBACK
-            return@LaunchedEffect
-        }
         requestOrStartRecording()
     }
 
@@ -524,7 +523,9 @@ fun VoiceCaptureDialog(
                         val batch = completedBatch
                         if (batch != null) {
                             currentUsage?.snapshot()?.let { VoiceUsageDetails(it) }
-                            Text("实际扣费以平台账单为准", style = MaterialTheme.typography.bodySmall)
+                            if (currentUsage?.snapshot()?.calls?.isNotEmpty() == true) {
+                                Text("实际扣费以平台账单为准", style = MaterialTheme.typography.bodySmall)
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.End
@@ -558,7 +559,7 @@ fun VoiceCaptureDialog(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             TextButton(onClick = onDismiss) { Text("取消") }
-                            if (!config.isSttConfigured || !config.isLlmConfigured) {
+                            if (!config.isLlmConfigured) {
                                 TextButton(
                                     onClick = {
                                         onDismiss()
@@ -598,7 +599,9 @@ fun VoiceCaptureDialog(
                                 color = MaterialTheme.colorScheme.error
                             )
                         }
-                        currentUsage?.snapshot()?.takeIf { it.calls.isNotEmpty() }?.let { VoiceUsageDetails(it) }
+                        currentUsage?.snapshot()?.takeIf {
+                            it.localTranscription != null || it.calls.isNotEmpty()
+                        }?.let { VoiceUsageDetails(it) }
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
@@ -635,10 +638,8 @@ fun VoiceCaptureDialog(
                                     }
                                 ) { Text("改用打字") }
                             }
-                            if (config.isSttConfigured) {
-                                LedgerButton(onClick = { requestOrStartRecording() }) {
-                                    Text("重试录音")
-                                }
+                            LedgerButton(onClick = { requestOrStartRecording() }) {
+                                Text("重试录音")
                             }
                         }
                     }

@@ -19,18 +19,23 @@ class AudioRecorder(context: Context) {
     fun start(): File {
         cancelAndDelete()
         val file = File(appContext.cacheDir, "voice_${System.currentTimeMillis()}.m4a")
-        val instance = createRecorder().apply {
-            setAudioSource(MediaRecorder.AudioSource.MIC)
-            setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-            setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-            setAudioSamplingRate(16000)
-            setAudioChannels(1)
-            setAudioEncodingBitRate(32000)
-            // UI 计时器在 30s 正常收尾；MediaRecorder 多留 2s 兜底，避免部分 ROM 到点 stop 抛异常。
-            setMaxDuration(MAX_DURATION_MS + 2_000)
-            setOutputFile(file.absolutePath)
-            prepare()
-            start()
+        val instance = createRecorder()
+        try {
+            instance.setAudioSource(MediaRecorder.AudioSource.MIC)
+            instance.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            instance.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            instance.setAudioSamplingRate(16000)
+            instance.setAudioChannels(1)
+            instance.setAudioEncodingBitRate(32000)
+            // UI 计时器在 30s 收尾，MediaRecorder 另留 2s 兜底。
+            instance.setMaxDuration(MAX_DURATION_MS + 2_000)
+            instance.setOutputFile(file.absolutePath)
+            instance.prepare()
+            instance.start()
+        } catch (e: Exception) {
+            runCatching { instance.release() }
+            file.delete()
+            throw e
         }
         recorder = instance
         outputFile = file

@@ -102,7 +102,7 @@ import com.zhanglv.expense.data.VoiceSettings
 import com.zhanglv.expense.domain.Money
 import com.zhanglv.expense.domain.TransactionRecord
 import com.zhanglv.expense.domain.TxType
-import com.zhanglv.expense.speech.CloudVoiceService
+import com.zhanglv.expense.speech.VoiceExpenseService
 import com.zhanglv.expense.domain.VoiceDraftBatch
 import com.zhanglv.expense.ui.assets.PrivateAssetsPanel
 import com.zhanglv.expense.ui.voice.VoiceCaptureDialog
@@ -141,7 +141,7 @@ fun HomeScreen(
     onOpenStats: (year: Int, month: Int) -> Unit,
     voiceSettings: VoiceSettings? = null,
     onVoiceDraftsReady: (VoiceDraftBatch) -> Unit,
-    cloudVoiceService: CloudVoiceService? = null,
+    voiceExpenseService: VoiceExpenseService? = null,
     onOpenVoiceSettings: () -> Unit = {},
     viewModel: HomeViewModel = viewModel(factory = HomeViewModelFactory(repository))
 ) {
@@ -159,7 +159,7 @@ fun HomeScreen(
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var privateMode by rememberSaveable { mutableStateOf(false) }
     var showVoiceDialog by remember { mutableStateOf(false) }
-    val onVoiceRecord: (() -> Unit)? = if (voiceSettings != null && cloudVoiceService != null) {
+    val onVoiceRecord: (() -> Unit)? = if (voiceSettings != null && voiceExpenseService != null) {
         { showVoiceDialog = true }
     } else {
         null
@@ -340,10 +340,10 @@ fun HomeScreen(
         }
     }
 
-    if (showVoiceDialog && voiceSettings != null && cloudVoiceService != null) {
+    if (showVoiceDialog && voiceSettings != null && voiceExpenseService != null) {
         VoiceCaptureDialog(
             voiceSettings = voiceSettings,
-            cloudVoiceService = cloudVoiceService,
+            voiceExpenseService = voiceExpenseService,
             repository = repository,
             onDraftsReady = { batch ->
                 showVoiceDialog = false
@@ -847,7 +847,7 @@ private fun ZzzQuickMenuPopup(
                 ZzzMenuActionRow(
                     index = "05",
                     title = "语音设置",
-                    subtitle = "VOICE // 硅基流动识别",
+                    subtitle = "VOICE // 本地语音转写",
                     accent = ZzzAcidGreen,
                     iconType = 4,
                     onClick = {

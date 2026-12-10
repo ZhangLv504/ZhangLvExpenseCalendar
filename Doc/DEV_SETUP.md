@@ -73,6 +73,8 @@ set ANDROID_SDK_ROOT=E:\Software\Android\Sdk
 
 ### 构建与测试命令
 
+从 1.17.0 起，首次构建前在仓库根目录用 PowerShell 运行 `./scripts/prepare-sensevoice.ps1`。脚本下载并校验 sherpa-onnx 2.0.3 Android AAR 和 SenseVoiceSmall INT8 2024-07-17 权重。构建输入保存在 `android-kotlin/speech-deps/`，APK 内置模型，设备装包后即可离线使用。
+
 ```bat
 set JAVA_HOME=D:\AiSoftware\jdk-21.0.12.1
 cd android-kotlin

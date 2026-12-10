@@ -48,7 +48,7 @@ import com.zhanglv.expense.data.VoiceSettings
 import com.zhanglv.expense.domain.DateUtil
 import com.zhanglv.expense.domain.TxType
 import com.zhanglv.expense.domain.VoiceDraftBatch
-import com.zhanglv.expense.speech.CloudVoiceService
+import com.zhanglv.expense.speech.VoiceExpenseService
 import com.zhanglv.expense.speech.VoiceDraftHolder
 import com.zhanglv.expense.ui.home.ZzzAcidGreen
 import com.zhanglv.expense.ui.home.ZzzCrtScreen
@@ -82,7 +82,7 @@ fun EditScreen(
     onBack: () -> Unit,
     voiceSettings: VoiceSettings? = null,
     voiceDraftHolder: VoiceDraftHolder? = null,
-    cloudVoiceService: CloudVoiceService? = null,
+    voiceExpenseService: VoiceExpenseService? = null,
     onReviewVoiceBatch: (VoiceDraftBatch) -> Unit,
     onOpenVoiceSettings: () -> Unit = {},
     viewModel: EditViewModel = viewModel(
@@ -101,7 +101,7 @@ fun EditScreen(
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showVoiceDialog by remember { mutableStateOf(false) }
     val zzz = isZzzTheme
-    val voiceAvailable = !state.isEditing && voiceSettings != null && cloudVoiceService != null
+    val voiceAvailable = !state.isEditing && voiceSettings != null && voiceExpenseService != null
 
     LaunchedEffect(state.finished) {
         if (state.finished) onBack()
@@ -340,10 +340,10 @@ fun EditScreen(
         )
     }
 
-    if (showVoiceDialog && voiceSettings != null && cloudVoiceService != null) {
+    if (showVoiceDialog && voiceSettings != null && voiceExpenseService != null) {
         VoiceCaptureDialog(
             voiceSettings = voiceSettings,
-            cloudVoiceService = cloudVoiceService,
+            voiceExpenseService = voiceExpenseService,
             repository = repository,
             onDraftsReady = { batch ->
                 showVoiceDialog = false

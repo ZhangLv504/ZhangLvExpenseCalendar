@@ -2,6 +2,7 @@ package com.zhanglv.expense.speech
 
 import com.zhanglv.expense.data.VoiceConfig
 import com.zhanglv.expense.domain.CategoryRecord
+import com.zhanglv.expense.domain.LocalTranscription
 import com.zhanglv.expense.domain.LlmRetryPolicy
 import com.zhanglv.expense.domain.TxType
 import com.zhanglv.expense.domain.VoiceApiUsage
@@ -20,19 +21,17 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.DataOutputStream
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
 import java.time.LocalDate
-import java.util.UUID
 
 /**
- * 云端 STT + LLM 结构化解析客户端（基于 OpenAI 兼容 HTTPS 接口，直连用户配置的平台）。
+ * 设备内转写和本地规则负责普通账目，复杂文本通过用户配置的接口解析。
  */
-class CloudVoiceService {
+class VoiceExpenseService(private val transcribe: suspend (File) -> String) {
 
     private data class LlmHttpResult(
         val code: Int,
@@ -56,84 +55,16 @@ class CloudVoiceService {
         onStage: (String) -> Unit,
         onRawText: (String) -> Unit = {}
     ): VoiceDraftBatch {
-        try {
-            onStage("正在转写语音…")
-            val rawText = transcribe(audioFile, durationMs, config, usage)
-            onRawText(rawText)
-            return parseText(rawText, config, categories, usage, today, onStage)
+        onStage("正在本地转写语音…")
+        val rawText = try {
+            transcribe(audioFile).trim()
         } finally {
             audioFile.delete()
         }
-    }
-
-    private suspend fun transcribe(
-        audioFile: File,
-        durationMs: Long,
-        config: VoiceConfig,
-        usage: VoiceUsageRecorder
-    ): String = withContext(Dispatchers.IO) {
-        if (!config.isSttConfigured) {
-            throw IllegalStateException("未配置语音识别接口与 API Key")
-        }
-        val endpoint = "${config.normalizedSttBaseUrl}/audio/transcriptions"
-        val boundary = "----ZhangLvBoundary${UUID.randomUUID().toString().replace("-", "")}"
-        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            doInput = true
-            doOutput = true
-            useCaches = false
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            setRequestProperty("Authorization", "Bearer ${config.normalizedSttApiKey}")
-            setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
-        }
-
-        var call = VoiceApiUsage(VoiceServiceKind.TRANSCRIPTION, config.sttModel, null, durationMs)
-        try {
-            DataOutputStream(connection.outputStream).use { out ->
-                // model 字段
-                out.writeBytes("--$boundary\r\n")
-                out.writeBytes("Content-Disposition: form-data; name=\"model\"\r\n\r\n")
-                out.write(config.sttModel.toByteArray(Charsets.UTF_8))
-                out.writeBytes("\r\n")
-
-                // file 字段
-                out.writeBytes("--$boundary\r\n")
-                out.writeBytes(
-                    "Content-Disposition: form-data; name=\"file\"; filename=\"${audioFile.name}\"\r\n"
-                )
-                out.writeBytes("Content-Type: audio/mp4\r\n\r\n")
-                audioFile.inputStream().use { input -> input.copyTo(out) }
-                out.writeBytes("\r\n--$boundary--\r\n")
-                out.flush()
-            }
-
-            val code = connection.responseCode
-            call = call.copy(httpStatus = code)
-            val body = readResponseBody(connection, code)
-            if (code !in 200..299) {
-                throw IllegalStateException(formatHttpError(code, body))
-            }
-            call = call.copy(estimatedYuan = VoicePricing.transcription(
-                config.normalizedSttBaseUrl, config.sttModel, durationMs, config.sttYuanPerSecond
-            ))
-            val response = JSONObject(body)
-            call = call.copy(tokens = VoiceTokens.fromResponse(response))
-            val text = response.optString("text", "").trim()
-            if (text.isEmpty()) {
-                throw IllegalStateException("未识别到有效语音，请靠近麦克风重试")
-            }
-            text
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: SocketTimeoutException) {
-            throw IllegalStateException("语音识别超时，请检查网络后重试", e)
-        } catch (e: IOException) {
-            throw IllegalStateException("网络连接失败，请检查网络后重试", e)
-        } finally {
-            connection.disconnect()
-            usage.record(call)
-        }
+        check(rawText.isNotEmpty()) { "未识别到有效语音，请靠近麦克风重试" }
+        usage.recordLocalTranscription(LocalTranscription(LOCAL_MODEL, durationMs))
+        onRawText(rawText)
+        return parseText(rawText, config, categories, usage, today, onStage)
     }
 
     suspend fun parseText(
@@ -167,15 +98,15 @@ class CloudVoiceService {
         usage.markParsing(VoiceParsing.MODEL)
         onStage("正在调用大模型…")
         val systemPrompt = VoiceJsonDecoder.buildCompactSystemPrompt(today, categoryOptions)
-        val endpoint = "${config.effectiveLlmBaseUrl}/chat/completions"
-        val apiKey = config.effectiveLlmApiKey
+        val endpoint = "${config.normalizedLlmBaseUrl}/chat/completions"
+        val apiKey = config.normalizedLlmApiKey
         val recordAttempt: (LlmHttpResult?) -> Unit = { response ->
             val root = response?.let { runCatching { JSONObject(it.body) }.getOrNull() }
             val model = root?.optString("model")?.takeIf { it.isNotBlank() } ?: config.llmModel
             val tokens = VoiceTokens.fromResponse(root)
             val matchesConfig = model == config.llmModel
             val estimate = VoicePricing.model(
-                config.effectiveLlmBaseUrl, model, tokens,
+                config.normalizedLlmBaseUrl, model, tokens,
                 config.llmInputYuanPerMillion.takeIf { matchesConfig }.orEmpty(),
                 config.llmOutputYuanPerMillion.takeIf { matchesConfig }.orEmpty()
             )
@@ -213,30 +144,9 @@ class CloudVoiceService {
 
     suspend fun testConnection(config: VoiceConfig): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
-            val checked = mutableListOf<String>()
-            val sttBase = config.normalizedSttBaseUrl
-            val sttKey = config.normalizedSttApiKey
-            if (sttBase.isNotEmpty() && sttKey.isNotEmpty()) {
-                checkModelsEndpoint(sttBase, sttKey)
-                checked += "STT"
-            }
-
-            val llmBase = config.effectiveLlmBaseUrl
-            val llmKey = config.effectiveLlmApiKey
-            if (llmBase.isNotEmpty() && llmKey.isNotEmpty()) {
-                if (llmBase != sttBase || llmKey != sttKey) {
-                    checkModelsEndpoint(llmBase, llmKey)
-                    checked += "LLM"
-                }
-            }
-
-            require(checked.isNotEmpty()) { "请先填写接口地址与 API Key" }
-            val checkedText = if (config.llmSameAsStt && checked.contains("STT")) {
-                "STT + LLM"
-            } else {
-                checked.joinToString(" + ")
-            }
-            "连接成功（$checkedText），API Key 有效"
+            require(config.isLlmConfigured) { "请先填写大模型接口地址、API Key 和模型" }
+            checkModelsEndpoint(config.normalizedLlmBaseUrl, config.normalizedLlmApiKey)
+            "大模型接口连接成功"
         }
     }
 
@@ -383,8 +293,9 @@ class CloudVoiceService {
         }
     }
 
-    private companion object {
-        const val CONNECT_TIMEOUT_MS = 10_000
-        const val READ_TIMEOUT_MS = 25_000
+    companion object {
+        const val LOCAL_MODEL = "SenseVoiceSmall INT8"
+        private const val CONNECT_TIMEOUT_MS = 10_000
+        private const val READ_TIMEOUT_MS = 25_000
     }
 }

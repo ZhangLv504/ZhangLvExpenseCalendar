@@ -24,20 +24,18 @@ class VoiceUsageTest {
     }
 
     @Test
-    fun usesSeparateDurationAndTokenPricesWithSubCentPrecision() {
-        val audio = VoicePricing.transcription(siliconFlow, "Qwen/Qwen3-ASR-1.7B", 1500, "")
+    fun usesModelTokenPricesWithSubCentPrecision() {
         val model = VoicePricing.model(siliconFlow, "Qwen/Qwen3.6-35B-A3B", VoiceTokens(200L, 100L, 300L), "", "")
-        assertEquals(BigDecimal("0.00033"), audio?.stripTrailingZeros())
         assertEquals(BigDecimal("0.00144"), model?.stripTrailingZeros())
-        assertNull(VoicePricing.transcription("https://other.invalid/v1", "Qwen/Qwen3-ASR-1.7B", 1500, ""))
+        assertNull(VoicePricing.model("https://other.invalid/v1", "Qwen/Qwen3.6-35B-A3B", VoiceTokens(200L, 100L, 300L), "", ""))
         assertNull(VoicePricing.model(siliconFlow, "Qwen/Qwen3.6-35B-A3B", VoiceTokens(null, null, 300L), "", ""))
     }
 
     @Test
     fun usesCustomPricesAndPreservesFreeAsDistinctFromUnknown() {
-        val audio = VoicePricing.transcription("https://other.invalid/v1", "asr", 2400, "0")
+        val free = VoicePricing.model("https://other.invalid/v1", "llm", VoiceTokens(100L, 20L, 120L), "0", "0")
         val model = VoicePricing.model("https://other.invalid/v1", "llm", VoiceTokens(100L, 20L, 120L), "2", "6")
-        assertEquals(BigDecimal.ZERO, audio?.stripTrailingZeros())
+        assertEquals(BigDecimal.ZERO, free?.stripTrailingZeros())
         assertEquals(BigDecimal("0.00032"), model?.stripTrailingZeros())
     }
 
@@ -45,7 +43,9 @@ class VoiceUsageTest {
     fun persistsMultipleAttemptsUnderOneRecognitionAndDecodesTheHistory() {
         val history = mutableListOf<VoiceUsage>()
         val tracker = VoiceUsageRecorder(history::add)
-        tracker.record(VoiceApiUsage(VoiceServiceKind.TRANSCRIPTION, "asr", 200, durationMs = 1200))
+        tracker.record(VoiceApiUsage(
+            VoiceServiceKind.TRANSCRIPTION, "asr", 200, durationMs = 1200, estimatedYuan = BigDecimal("0.000264")
+        ))
         tracker.markParsing(VoiceParsing.MODEL)
         tracker.record(VoiceApiUsage(VoiceServiceKind.MODEL, "llm", 503))
         tracker.record(VoiceApiUsage(

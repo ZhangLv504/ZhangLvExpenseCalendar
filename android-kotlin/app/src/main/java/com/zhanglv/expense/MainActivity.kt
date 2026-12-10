@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
         val settings = container.settings
         val voiceSettings = container.voiceSettings
         val voiceDraftHolder = container.voiceDraftHolder
-        val cloudVoiceService = container.cloudVoiceService
+        val voiceExpenseService = container.voiceExpenseService
 
         setContent {
             val themeStyle by settings.themeStyle.collectAsStateWithLifecycle()
@@ -77,7 +77,7 @@ class MainActivity : ComponentActivity() {
                                     reviewVoiceBatch(batch)
                                 }
                             },
-                            cloudVoiceService = cloudVoiceService,
+                            voiceExpenseService = voiceExpenseService,
                             onOpenVoiceSettings = { navController.navigate(Route.VOICE_SETTINGS) }
                         )
                     }
@@ -92,7 +92,7 @@ class MainActivity : ComponentActivity() {
                             onBack = { navController.popBackStack() },
                             voiceSettings = voiceSettings,
                             voiceDraftHolder = voiceDraftHolder,
-                            cloudVoiceService = cloudVoiceService,
+                            voiceExpenseService = voiceExpenseService,
                             onReviewVoiceBatch = reviewVoiceBatch,
                             onOpenVoiceSettings = { navController.navigate(Route.VOICE_SETTINGS) }
                         )
@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity() {
                     composable(Route.VOICE_SETTINGS) {
                         VoiceSettingsScreen(
                             voiceSettings = voiceSettings,
-                            cloudVoiceService = cloudVoiceService,
+                            voiceExpenseService = voiceExpenseService,
                             onOpenUsage = { navController.navigate(Route.VOICE_USAGE) },
                             onBack = { navController.popBackStack() }
                         )

@@ -1,0 +1,11 @@
+SenseVoiceSmall INT8 (2024-07-17)
+SenseVoiceSmall model by FunAudioLLM / Alibaba Group
+https://huggingface.co/FunAudioLLM/SenseVoiceSmall
+INT8 ONNX export by the sherpa-onnx contributors
+https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models
+
+sherpa-onnx 2.0.3 by the k2-fsa contributors
+https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.3
+
+ONNX Runtime 1.28.2 by Microsoft and contributors
+https://github.com/microsoft/onnxruntime/tree/v1.28.2

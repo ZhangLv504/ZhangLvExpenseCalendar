@@ -1,7 +1,8 @@
 package com.zhanglv.expense.domain
 
 import com.zhanglv.expense.data.VoiceConfig
-import com.zhanglv.expense.speech.CloudVoiceService
+import com.zhanglv.expense.data.VoiceUsageJson
+import com.zhanglv.expense.speech.VoiceExpenseService
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -14,23 +15,33 @@ import java.nio.file.Files
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-class CloudVoiceUsageTest {
+class VoiceExpenseUsageTest {
     private val categories = listOf(
         CategoryRecord(1L, TxType.EXPENSE, "餐饮", true),
         CategoryRecord(2L, TxType.EXPENSE, "交通", true)
     )
 
     @Test
-    fun localParsingReportsItsRouteAndDoesNotCreateCloudUsage() = runBlocking {
+    fun unconfiguredVoiceRecognitionSplitsLocalDraftsAndPersistsTheOfflineUsage() = runBlocking {
         val tracker = VoiceUsageRecorder {}
         val stages = mutableListOf<String>()
-        val batch = CloudVoiceService().parseText("午饭35元，打车20元", VoiceConfig(), categories, tracker, onStage = {
-            stages += it
-        })
+        val audio = Files.createTempFile("voice-usage", ".m4a").toFile()
+        val service = VoiceExpenseService {
+            assertEquals(audio, it)
+            "午饭35元，打车20元。"
+        }
+        val batch = service.transcribeAndParse(
+            audio, 2000L, VoiceConfig(), categories, tracker, onStage = { stages += it }
+        )
         assertEquals(2, batch.drafts.size)
-        assertEquals(VoiceParsing.LOCAL, tracker.snapshot().parsing)
-        assertTrue(tracker.snapshot().calls.isEmpty())
-        assertEquals(listOf("正在尝试本地解析…", "本地解析完成"), stages)
+        assertEquals(listOf(3500L, 2000L), batch.drafts.map { it.amountCents })
+        val usage = tracker.snapshot()
+        assertEquals(VoiceParsing.LOCAL, usage.parsing)
+        assertEquals(LocalTranscription(VoiceExpenseService.LOCAL_MODEL, 2000L), usage.localTranscription)
+        assertTrue(usage.calls.isEmpty())
+        assertEquals(listOf(usage), VoiceUsageJson.decode(VoiceUsageJson.encode(listOf(usage))))
+        assertEquals(listOf("正在本地转写语音…", "正在尝试本地解析…", "本地解析完成"), stages)
+        assertTrue(!audio.exists())
     }
 
     @Test
@@ -40,7 +51,6 @@ class CloudVoiceUsageTest {
         val audio = Files.createTempFile("voice-usage", ".m4a").toFile()
         try {
             val replies = responder.submit {
-                reply(server, "/audio/transcriptions", 200, """{"text":"上周五午饭35元"}""")
                 reply(server, "/chat/completions", 503, """{"error":{"message":"busy"}}""")
                 reply(server, "/chat/completions", 200, """
                     {
@@ -52,27 +62,26 @@ class CloudVoiceUsageTest {
             }
             val baseUrl = "http://127.0.0.1:${server.localPort}"
             val config = VoiceConfig(
-                sttBaseUrl = baseUrl, sttApiKey = "test", sttModel = "asr", llmModel = "llm",
-                sttYuanPerSecond = "0.001", llmInputYuanPerMillion = "2", llmOutputYuanPerMillion = "6"
+                llmBaseUrl = baseUrl, llmApiKey = "test", llmModel = "llm",
+                llmInputYuanPerMillion = "2", llmOutputYuanPerMillion = "6"
             )
             val tracker = VoiceUsageRecorder {}
             val stages = mutableListOf<String>()
-            val batch = CloudVoiceService().transcribeAndParse(
+            val batch = VoiceExpenseService { "上周五午饭35元。" }.transcribeAndParse(
                 audio, 2000L, config, categories, tracker, onStage = { stages += it }
             )
             assertEquals(3500L, batch.drafts.single().amountCents)
             assertEquals(VoiceParsing.MODEL, tracker.snapshot().parsing)
             replies.get(5, TimeUnit.SECONDS)
-            val (speech, failed, model) = tracker.snapshot().calls
-            assertEquals(VoiceServiceKind.TRANSCRIPTION, speech.kind)
+            assertEquals(LocalTranscription(VoiceExpenseService.LOCAL_MODEL, 2000L), tracker.snapshot().localTranscription)
+            assertEquals(2, tracker.snapshot().calls.size)
+            val (failed, model) = tracker.snapshot().calls
             assertEquals(VoiceServiceKind.MODEL, model.kind)
-            assertEquals(VoiceTokens.UNKNOWN, speech.tokens)
             assertEquals(503, failed.httpStatus)
             assertNull(failed.estimatedYuan)
             assertEquals(VoiceTokens(100L, 20L, 120L), model.tokens)
-            assertEquals(BigDecimal("0.002"), speech.estimatedYuan?.stripTrailingZeros())
             assertEquals(BigDecimal("0.00032"), model.estimatedYuan?.stripTrailingZeros())
-            assertEquals(listOf("正在转写语音…", "正在尝试本地解析…", "正在调用大模型…"), stages)
+            assertEquals(listOf("正在本地转写语音…", "正在尝试本地解析…", "正在调用大模型…"), stages)
             assertTrue(!audio.exists())
         } finally {
             server.close()
@@ -97,7 +106,8 @@ class CloudVoiceUsageTest {
             val headers = generateSequence(::readLine).takeWhile(String::isNotEmpty).toList()
             val length = headers.first { it.startsWith("Content-Length:", ignoreCase = true) }
                 .substringAfter(':').trim().toInt()
-            input.readNBytes(length)
+            val request = String(input.readNBytes(length), Charsets.UTF_8)
+            assertTrue(request.contains("上周五午饭35元。"))
 
             val body = response.toByteArray()
             val output = socket.getOutputStream()

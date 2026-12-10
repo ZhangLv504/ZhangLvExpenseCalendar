@@ -68,7 +68,9 @@ internal fun VoiceUsageDetails(usage: VoiceUsage) {
             val transcription = kind == VoiceServiceKind.TRANSCRIPTION
             val calls = usage.calls.filter { it.kind == kind }
             val title = if (transcription) "语音转写" else "账单解析"
+            val local = usage.localTranscription.takeIf { transcription }
             val route = when {
+                local != null -> "本地转写"
                 transcription && calls.isNotEmpty() -> "云端转写"
                 transcription -> "文字输入"
                 usage.parsing == VoiceParsing.LOCAL -> "本地解析"
@@ -77,7 +79,11 @@ internal fun VoiceUsageDetails(usage: VoiceUsage) {
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("$title · $route", style = MaterialTheme.typography.labelLarge)
-                if (calls.isEmpty()) {
+                if (local != null) {
+                    val seconds = BigDecimal.valueOf(local.durationMs, 3).stripTrailingZeros().toPlainString()
+                    Text("${local.model} · ${seconds} 秒", style = MaterialTheme.typography.bodySmall)
+                    Text("0 云端 token · ¥0.00", style = MaterialTheme.typography.bodySmall)
+                } else if (calls.isEmpty()) {
                     val summary = when {
                         transcription || usage.parsing == VoiceParsing.LOCAL -> "0 token · ¥0.00"
                         usage.parsing == VoiceParsing.MODEL -> "等待接口返回用量"

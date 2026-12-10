@@ -17,7 +17,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,7 +25,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -36,7 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zhanglv.expense.data.VoiceConfig
 import com.zhanglv.expense.data.VoiceSettings
 import com.zhanglv.expense.domain.VoicePricing
-import com.zhanglv.expense.speech.CloudVoiceService
+import com.zhanglv.expense.speech.VoiceExpenseService
 import com.zhanglv.expense.ui.home.ZzzInkMuted
 import com.zhanglv.expense.ui.home.ZzzInkWhite
 import com.zhanglv.expense.ui.home.zzzWallpaper
@@ -55,7 +53,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun VoiceSettingsScreen(
     voiceSettings: VoiceSettings,
-    cloudVoiceService: CloudVoiceService,
+    voiceExpenseService: VoiceExpenseService,
     onOpenUsage: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -64,44 +62,28 @@ fun VoiceSettingsScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var sttBaseUrl by remember(saved) { mutableStateOf(saved.sttBaseUrl) }
-    var sttApiKey by remember(saved) { mutableStateOf(saved.sttApiKey) }
-    var sttModel by remember(saved) { mutableStateOf(saved.sttModel) }
-    var llmSameAsStt by remember(saved) { mutableStateOf(saved.llmSameAsStt) }
     var llmBaseUrl by remember(saved) { mutableStateOf(saved.llmBaseUrl) }
     var llmApiKey by remember(saved) { mutableStateOf(saved.llmApiKey) }
     var llmModel by remember(saved) { mutableStateOf(saved.llmModel) }
-    val sttEndpoint = sttBaseUrl.trim().trimEnd('/')
-    val llmEndpoint = if (llmSameAsStt) sttEndpoint else llmBaseUrl.trim().trimEnd('/')
-    var sttRate by remember(saved, sttEndpoint, sttModel.trim()) {
-        mutableStateOf(saved.sttYuanPerSecond.takeIf {
-            sttEndpoint == saved.normalizedSttBaseUrl && sttModel.trim() == saved.sttModel
-        }.orEmpty())
-    }
+    val llmEndpoint = llmBaseUrl.trim().trimEnd('/')
     var llmInputRate by remember(saved, llmEndpoint, llmModel.trim()) {
         mutableStateOf(saved.llmInputYuanPerMillion.takeIf {
-            llmEndpoint == saved.effectiveLlmBaseUrl && llmModel.trim() == saved.llmModel
+            llmEndpoint == saved.normalizedLlmBaseUrl && llmModel.trim() == saved.llmModel
         }.orEmpty())
     }
     var llmOutputRate by remember(saved, llmEndpoint, llmModel.trim()) {
         mutableStateOf(saved.llmOutputYuanPerMillion.takeIf {
-            llmEndpoint == saved.effectiveLlmBaseUrl && llmModel.trim() == saved.llmModel
+            llmEndpoint == saved.normalizedLlmBaseUrl && llmModel.trim() == saved.llmModel
         }.orEmpty())
     }
 
-    var showSttKey by remember { mutableStateOf(false) }
     var showLlmKey by remember { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
 
     fun currentDraftConfig(): VoiceConfig = VoiceConfig(
-        sttBaseUrl = sttBaseUrl,
-        sttApiKey = sttApiKey,
-        sttModel = sttModel,
-        llmSameAsStt = llmSameAsStt,
         llmBaseUrl = llmBaseUrl,
         llmApiKey = llmApiKey,
         llmModel = llmModel,
-        sttYuanPerSecond = sttRate,
         llmInputYuanPerMillion = llmInputRate,
         llmOutputYuanPerMillion = llmOutputRate
     )
@@ -132,7 +114,7 @@ fun VoiceSettingsScreen(
                             testing = true
                             val draft = currentDraftConfig()
                             scope.launch {
-                                val res = cloudVoiceService.testConnection(draft)
+                                val res = voiceExpenseService.testConnection(draft)
                                 testing = false
                                 snackbarHostState.showSnackbar(
                                     res.getOrElse { it.message ?: "连接失败" }
@@ -146,7 +128,7 @@ fun VoiceSettingsScreen(
                     LedgerButton(
                         modifier = Modifier.weight(1f),
                         onClick = {
-                            if (listOf(sttRate, llmInputRate, llmOutputRate).any {
+                            if (listOf(llmInputRate, llmOutputRate).any {
                                     it.isNotBlank() && VoicePricing.parseRate(it) == null
                                 }
                             ) {
@@ -177,7 +159,24 @@ fun VoiceSettingsScreen(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    LedgerSectionLabel("平台接口与密钥")
+                    LedgerSectionLabel("本地语音转写")
+                    Text(
+                        text = "${VoiceExpenseService.LOCAL_MODEL} · 普通话 · 支持标点",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        text = "转写在设备上完成，费用 ¥0.00。复杂账目可配置大模型处理转写文本。",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+
+            LedgerPanel(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    LedgerSectionLabel("大模型接口与密钥")
                     Text(
                         text = "默认预置硅基流动（SiliconFlow），也兼容任意 OpenAI 格式平台。",
                         style = MaterialTheme.typography.bodySmall,
@@ -185,26 +184,26 @@ fun VoiceSettingsScreen(
                     )
                     LedgerTextField(
                         modifier = Modifier.fillMaxWidth(),
-                        value = sttBaseUrl,
-                        onValueChange = { sttBaseUrl = it },
+                        value = llmBaseUrl,
+                        onValueChange = { llmBaseUrl = it },
                         label = "接口地址（Base URL）",
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
                     )
                     LedgerTextField(
                         modifier = Modifier.fillMaxWidth(),
-                        value = sttApiKey,
-                        onValueChange = { sttApiKey = it },
+                        value = llmApiKey,
+                        onValueChange = { llmApiKey = it },
                         label = "API Key（如 sk-xxxx）",
                         singleLine = true,
-                        visualTransformation = if (showSttKey) {
+                        visualTransformation = if (showLlmKey) {
                             VisualTransformation.None
                         } else {
                             PasswordVisualTransformation()
                         },
                         trailingIcon = {
-                            TextButton(onClick = { showSttKey = !showSttKey }) {
-                                Text(if (showSttKey) "隐藏" else "显示")
+                            TextButton(onClick = { showLlmKey = !showLlmKey }) {
+                                Text(if (showLlmKey) "隐藏" else "显示")
                             }
                         }
                     )
@@ -214,9 +213,6 @@ fun VoiceSettingsScreen(
                     ) {
                         LedgerOutlineButton(
                             onClick = {
-                                sttBaseUrl = VoiceConfig.DEFAULT_BASE_URL
-                                sttModel = VoiceConfig.DEFAULT_STT_MODEL
-                                llmSameAsStt = true
                                 llmBaseUrl = VoiceConfig.DEFAULT_BASE_URL
                                 llmModel = VoiceConfig.DEFAULT_LLM_MODEL
                                 voiceSettings.resetSiliconFlowDefaults()
@@ -225,7 +221,6 @@ fun VoiceSettingsScreen(
                         ) { Text("恢复硅基流动默认") }
                         TextButton(
                             onClick = {
-                                sttApiKey = ""
                                 llmApiKey = ""
                                 voiceSettings.clearApiKeys()
                                 scope.launch { snackbarHostState.showSnackbar("已清空本地 API Key") }
@@ -241,26 +236,6 @@ fun VoiceSettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     LedgerSectionLabel("模型配置")
-                    LedgerTextField(
-                        modifier = Modifier.fillMaxWidth(),
-                        value = sttModel,
-                        onValueChange = { sttModel = it },
-                        label = "语音识别模型（STT）",
-                        singleLine = true
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        VoiceConfig.STT_PRESETS.forEach { preset ->
-                            LedgerChip(
-                                selected = sttModel.trim() == preset,
-                                onClick = { sttModel = preset },
-                                label = { Text(preset.substringAfterLast('/')) }
-                            )
-                        }
-                    }
-
                     LedgerTextField(
                         modifier = Modifier.fillMaxWidth(),
                         value = llmModel,
@@ -285,51 +260,6 @@ fun VoiceSettingsScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = if (zzz) ZzzInkMuted else MaterialTheme.colorScheme.onSurfaceVariant
                     )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "大模型复用同一接口与密钥",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (zzz) ZzzInkWhite else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Switch(
-                            checked = llmSameAsStt,
-                            onCheckedChange = { llmSameAsStt = it }
-                        )
-                    }
-
-                    if (!llmSameAsStt) {
-                        LedgerTextField(
-                            modifier = Modifier.fillMaxWidth(),
-                            value = llmBaseUrl,
-                            onValueChange = { llmBaseUrl = it },
-                            label = "大模型接口地址（Base URL）",
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
-                        )
-                        LedgerTextField(
-                            modifier = Modifier.fillMaxWidth(),
-                            value = llmApiKey,
-                            onValueChange = { llmApiKey = it },
-                            label = "大模型 API Key",
-                            singleLine = true,
-                            visualTransformation = if (showLlmKey) {
-                                VisualTransformation.None
-                            } else {
-                                PasswordVisualTransformation()
-                            },
-                            trailingIcon = {
-                                TextButton(onClick = { showLlmKey = !showLlmKey }) {
-                                    Text(if (showLlmKey) "隐藏" else "显示")
-                                }
-                            }
-                        )
-                    }
                 }
             }
 
@@ -343,14 +273,13 @@ fun VoiceSettingsScreen(
                         "默认硅基流动模型有内置参考价。可为当前接口和模型填写自定义人民币单价，留空使用可用参考价。",
                         style = MaterialTheme.typography.bodySmall
                     )
-                    VoiceRateField(sttRate, { sttRate = it }, "语音转写（元/秒）")
                     VoiceRateField(llmInputRate, { llmInputRate = it }, "模型输入（元/百万 token）")
                     VoiceRateField(llmOutputRate, { llmOutputRate = it }, "模型输出（元/百万 token）")
                 }
             }
 
             Text(
-                text = "隐私提示：API Key 仅保存于本机应用私有目录，绝不会随账本备份文件导出；只有点击语音记账时才直连你配置的接口。",
+                text = "隐私提示：API Key 保存在本机应用私有目录。只有复杂账目需要大模型解析时，应用才会发送账目文本。",
                 style = MaterialTheme.typography.labelSmall,
                 color = if (zzz) ZzzInkMuted else MaterialTheme.colorScheme.onSurfaceVariant
             )

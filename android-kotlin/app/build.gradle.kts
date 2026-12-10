@@ -17,6 +17,10 @@ val signingProps = Properties().apply {
     }
 }
 
+val speechDeps = rootProject.file("speech-deps")
+val sherpaAar = speechDeps.resolve("sherpa-onnx-static-link-onnxruntime-2.0.3.aar")
+val speechAssets = speechDeps.resolve("assets")
+
 android {
     namespace = "com.zhanglv.expense"
     compileSdk = 35
@@ -25,9 +29,12 @@ android {
         applicationId = "com.zhanglv.expense"
         minSdk = 26
         targetSdk = 34
-        versionCode = 32
-        versionName = "1.16.0"
+        versionCode = 33
+        versionName = "1.17.0"
     }
+
+    sourceSets.getByName("main").assets.srcDir(speechAssets)
+    packaging.jniLibs.useLegacyPackaging = true
 
     signingConfigs {
         if (signingPropsFile.exists()) {
@@ -73,7 +80,22 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+tasks.named("preBuild").configure {
+    doFirst {
+        val required = listOf(
+            sherpaAar,
+            speechAssets.resolve("sensevoice/model.int8.onnx"),
+            speechAssets.resolve("sensevoice/tokens.txt")
+        )
+        check(required.all { it.isFile && it.length() > 0 }) {
+            "缺少离线语音依赖，请从仓库根目录运行 scripts/prepare-sensevoice.ps1"
+        }
+    }
+}
+
 dependencies {
+    implementation(files(sherpaAar))
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
