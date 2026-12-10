@@ -7,9 +7,9 @@
 
 | 项         | 当前值                                                       |
 | ---------- | ------------------------------------------------------------ |
-| 当前里程碑 | **K15 — 已交付**（语音记账：原生录音 + 云端 STT/LLM 结构化解析、省 token 本地快速解析、文字兜底） |
-| 当前版本   | `android-kotlin` `1.14.0`（versionCode 30，正式签名包已交付）；Qt 侧 `1.0.6` 存档于 `archive/qt` |
-| 下一步动作 | 待用户真机复验 1.14.0（云端 Key 需用户自行配置）。真机操作先遵守第 1.1 节安全契约 |
+| 当前里程碑 | **K16 — 已交付**（同一段语音或文字可生成多笔草稿，逐笔核对后批量入库） |
+| 当前版本   | `android-kotlin` `1.15.0`（versionCode 31，正式签名包已交付）；Qt 侧 `1.0.6` 存档于 `archive/qt` |
+| 下一步动作 | 在真机用已配置的云端 Key 验证 1.15.0 的录音转写和多笔拆分，覆盖混合收支、AA 与折扣。真机操作遵守第 1.1 节 |
 
 ## 1. 环境契约（锁定）
 
@@ -75,6 +75,7 @@
 | K13    | 私密负债与净资产（资产−负债）、7 天更新提醒（10:00–20:00）、私密模式隐藏底部导航 | 已交付（1.12.0） |
 | K14    | 备份加密导出/解密导入（含私密数据），兼容旧版明文备份 | 已交付（1.13.0） |
 | K15    | 语音记账（原生录音 + 云端 STT/LLM 结构化解析、保守本地快速解析省 token、紧凑 Prompt、异常受控重试、文字速记兜底、语音设置页） | 已交付（1.14.0） |
+| K16    | 同段语音及文字识别多笔账目，支持逐笔编辑、移除和事务化批量保存 | 已交付（1.15.0） |
 
 #### 新路线设计决策（已锁定）
 
@@ -98,11 +99,13 @@
   - K12 = `1.11.0`（versionCode 27）
   - K13 = `1.12.0`（versionCode 28）
   - K14 = `1.13.0`（versionCode 29）
+  - K15 = `1.14.0`（versionCode 30）
+  - K16 = `1.15.0`（versionCode 31）
   - 版本号在 `android-kotlin/app/build.gradle.kts` 的 `versionCode` / `versionName` 修改，构建命令 `gradlew.bat :app:assembleRelease`（签名自动取自 `signing/`）。
 - **仓库分支约定（2026-12-05 起）**：
   - `main`：**已清空**，不再存放任何代码（提交 `b7eb774`）。
   - `archive/qt`：Qt 版完整存档，停在最后一个 Qt 提交 `0a727b1`（1.0.6 / versionCode 14）。
-  - `feat/kotlin-k<N>`：Kotlin 新架构各阶段分支；`feat/kotlin-k2`（1.1.0）、`feat/kotlin-k3`（1.2.0）、`feat/kotlin-k4`（1.3.0）、`feat/kotlin-k5`（1.4.0）；K6 起改用 `feat/kotlin-theme`（1.5.0 / 1.6.2 / 1.7.0 / 1.8.0 / 1.9.0 / 1.10.0 / 1.11.0 / 1.12.0 / 1.13.0，当前）。
+  - `feat/kotlin-k<N>`：Kotlin 新架构各阶段分支。K6–K14 位于 `feat/kotlin-theme`，K15 位于 `feat/kotlin-k15`，K16 位于 `feat/kotlin-k16`（当前）。
   - 后续每个 K 阶段从上一阶段分支新建 `feat/kotlin-k<N>`，推该分支，不直接推 `main`。
 
 #### K0 验收（1.1.0 / versionCode 15）
@@ -527,6 +530,13 @@ ZhangLvExpense/
 
 ## 4. 验收结果
 
+### 4.K16 / 1.15.0
+
+- 在 `android-kotlin/` 执行 `gradlew.bat --offline --no-daemon :app:testDebugUnitTest :app:assembleRelease` 成功。Gradle 复用的 JVM 报告为 68 项通过，0 失败、0 跳过。
+- Android 15 x86_64 模拟器用同代码的调试包验证文字速记拆成三笔、移除一笔后保存两笔、重启后保留已保存账目，以及取消整批草稿无新增。
+- 正式包为 `dist/zhanglv-expense-1.15.0-universal-release.apk`，包名 `com.zhanglv.expense`，versionCode 31，ABI 为 arm64-v8a、armeabi-v7a、x86、x86_64。SHA-256 为 `3a41f3aacd81d0c8d0dc6f44018d1fd695a7d2d23d2a191ef1039022b22c205b`。
+- `apksigner` 验证 v2/v3 通过，证书与 1.14.0 一致，具备覆盖安装条件。正式包的设备覆盖安装、真机录音、云端转写及复杂口语拆分待验收。验收样例见 [语音记账设计](VOICE_EXPENSE_DESIGN.md#11-同段语音录入多笔账目)。
+
 ### 4.K15 / 1.14.0
 
 #### 桌面单测（JVM）
@@ -831,6 +841,7 @@ ZhangLvExpense/
 
 ## 5. 变更日志
 
+- **K16 / 1.15.0（2026-12-10）**：一次语音或文字输入可生成多笔账单，确认页支持逐笔修改和移除，整批通过 Room 事务保存。正式签名包 versionCode 31，68 项 JVM 测试通过，同代码调试包通过模拟器文字速记保存和取消验收。
 - **K15 / 1.14.0（2026-12-09）**：新增语音记账（原生录音 + OpenAI 兼容云端 STT/LLM，用户自配 Key，密钥仅存本机且不入备份）；本地保守快速解析覆盖高频口语以省 token，复杂/歧义表达回退紧凑 Prompt；修复中文大数、非金额词、复杂算术、日期污染、发红包方向等静默错账问题；LLM 瞬时故障受控重试并保留原文恢复；文字速记兜底与语音设置页补齐。65 项单测全过；正式签名包 `dist/zhanglv-expense-1.14.0-universal-release.apk`（versionCode 30，v2/v3，可覆盖 1.13.0）；模拟器与真机未验证。
 - **K14 / 1.13.0（2026-12-06）**：备份导出统一加密（AES-256-GCM + PBKDF2WithHmacSHA256，JSON 信封），导入自动解密并兼容旧版明文备份；私密资产/负债随完整备份导出与恢复。单测 38 项全过；模拟器完成加密导出、含私密数据的解密恢复与旧备份兼容走查；正式签名包 `dist/zhanglv-expense-1.13.0-universal-release.apk`（versionCode 29，v2/v3，可覆盖 1.12.0）；真机未验证。
 - **K13 / 1.12.0（2026-12-06）**：私密模式新增负债清单与净资产（资产 − 负债），`assets.kind` 加列并迁移到 Room v3；非私密首页邦布每满 7 天且在 10:00–20:00 提示「请更新私密资产数据」，窗口外恢复原语句；私密模式下隐藏底部导航；备份格式升为 schema=3 并兼容 schema=1/2。单测 32 项全过；模拟器验证 1.11.0→1.12.0 迁移、负债/净资产与底栏隐藏；正式签名包 `dist/zhanglv-expense-1.12.0-universal-release.apk`（versionCode 28，v2/v3，可覆盖 1.11.0）；真机未验证。

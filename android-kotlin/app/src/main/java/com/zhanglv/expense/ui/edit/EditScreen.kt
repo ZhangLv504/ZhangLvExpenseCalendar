@@ -47,6 +47,7 @@ import com.zhanglv.expense.data.LedgerRepository
 import com.zhanglv.expense.data.VoiceSettings
 import com.zhanglv.expense.domain.DateUtil
 import com.zhanglv.expense.domain.TxType
+import com.zhanglv.expense.domain.VoiceDraftBatch
 import com.zhanglv.expense.speech.CloudVoiceService
 import com.zhanglv.expense.speech.VoiceDraftHolder
 import com.zhanglv.expense.ui.home.ZzzAcidGreen
@@ -70,6 +71,7 @@ import com.zhanglv.expense.ui.theme.isZzzTheme
 import com.zhanglv.expense.ui.voice.VoiceCaptureDialog
 import com.zhanglv.expense.ui.voice.VoiceMicIcon
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -81,6 +83,7 @@ fun EditScreen(
     voiceSettings: VoiceSettings? = null,
     voiceDraftHolder: VoiceDraftHolder? = null,
     cloudVoiceService: CloudVoiceService? = null,
+    onReviewVoiceBatch: (VoiceDraftBatch) -> Unit,
     onOpenVoiceSettings: () -> Unit = {},
     viewModel: EditViewModel = viewModel(
         key = "edit-$recordId",
@@ -88,7 +91,7 @@ fun EditScreen(
             repository = repository,
             recordId = recordId,
             initialVoiceDraft = remember(recordId) {
-                if (recordId <= 0) voiceDraftHolder?.take() else null
+                if (recordId <= 0) voiceDraftHolder?.take()?.drafts?.singleOrNull() else null
             }
         )
     )
@@ -312,34 +315,7 @@ fun EditScreen(
     }
 
     if (showDatePicker) {
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = state.date
-                .atStartOfDay(ZoneOffset.UTC)
-                .toInstant()
-                .toEpochMilli()
-        )
-        DatePickerDialog(
-            shape = if (isZzzTheme) ZzzPanelShape else DatePickerDefaults.shape,
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { millis ->
-                            val picked = Instant.ofEpochMilli(millis)
-                                .atZone(ZoneOffset.UTC)
-                                .toLocalDate()
-                            viewModel.setDate(picked)
-                        }
-                        showDatePicker = false
-                    }
-                ) { Text("确定") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("取消") }
-            }
-        ) {
-            DatePicker(state = datePickerState)
-        }
+        RecordDatePicker(state.date, viewModel::setDate, onDismiss = { showDatePicker = false })
     }
 
     if (showDeleteConfirm) {
@@ -369,12 +345,39 @@ fun EditScreen(
             voiceSettings = voiceSettings,
             cloudVoiceService = cloudVoiceService,
             repository = repository,
-            onDraftReady = { draft ->
+            onDraftsReady = { batch ->
                 showVoiceDialog = false
-                viewModel.applyVoiceDraft(draft)
+                val single = batch.drafts.singleOrNull()
+                if (single != null) viewModel.applyVoiceDraft(single) else onReviewVoiceBatch(batch)
             },
             onOpenSettings = onOpenVoiceSettings,
             onDismiss = { showVoiceDialog = false }
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun RecordDatePicker(date: LocalDate, onDateSelected: (LocalDate) -> Unit, onDismiss: () -> Unit) {
+    val pickerState = rememberDatePickerState(
+        initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        yearRange = minOf(1900, date.year)..maxOf(2100, date.year)
+    )
+    DatePickerDialog(
+        shape = if (isZzzTheme) ZzzPanelShape else DatePickerDefaults.shape,
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    pickerState.selectedDateMillis?.let { millis ->
+                        onDateSelected(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
+                    }
+                    onDismiss()
+                }
+            ) { Text("确定") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+    ) {
+        DatePicker(state = pickerState)
     }
 }

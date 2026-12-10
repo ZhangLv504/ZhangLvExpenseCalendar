@@ -13,6 +13,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.zhanglv.expense.domain.VoiceDraftBatch
 import com.zhanglv.expense.ui.backup.BackupScreen
 import com.zhanglv.expense.ui.calendar.CalendarScreen
 import com.zhanglv.expense.ui.category.CategoryScreen
@@ -24,6 +25,7 @@ import com.zhanglv.expense.ui.stats.StatsScreen
 import com.zhanglv.expense.ui.theme.AppThemeStyle
 import com.zhanglv.expense.ui.theme.ThemeScreen
 import com.zhanglv.expense.ui.theme.ZhangLvTheme
+import com.zhanglv.expense.ui.voice.VoiceBatchScreen
 import com.zhanglv.expense.ui.voice.VoiceSettingsScreen
 
 class MainActivity : ComponentActivity() {
@@ -42,6 +44,10 @@ class MainActivity : ComponentActivity() {
             SideEffect { applySystemBarColors(themeStyle) }
             ZhangLvTheme(themeStyle) {
                 val navController = rememberNavController()
+                val reviewVoiceBatch: (VoiceDraftBatch) -> Unit = { batch ->
+                    voiceDraftHolder.submit(batch)
+                    navController.navigate(Route.VOICE_BATCH)
+                }
                 NavHost(navController = navController, startDestination = Route.HOME) {
                     composable(Route.HOME) {
                         HomeScreen(
@@ -62,7 +68,14 @@ class MainActivity : ComponentActivity() {
                                 navController.navigate("${Route.STATS}/$year/$month")
                             },
                             voiceSettings = voiceSettings,
-                            voiceDraftHolder = voiceDraftHolder,
+                            onVoiceDraftsReady = { batch ->
+                                if (batch.drafts.size == 1) {
+                                    voiceDraftHolder.submit(batch)
+                                    navController.navigate("${Route.EDIT}/$NEW_RECORD_ID")
+                                } else {
+                                    reviewVoiceBatch(batch)
+                                }
+                            },
                             cloudVoiceService = cloudVoiceService,
                             onOpenVoiceSettings = { navController.navigate(Route.VOICE_SETTINGS) }
                         )
@@ -79,6 +92,7 @@ class MainActivity : ComponentActivity() {
                             voiceSettings = voiceSettings,
                             voiceDraftHolder = voiceDraftHolder,
                             cloudVoiceService = cloudVoiceService,
+                            onReviewVoiceBatch = reviewVoiceBatch,
                             onOpenVoiceSettings = { navController.navigate(Route.VOICE_SETTINGS) }
                         )
                     }
@@ -86,6 +100,13 @@ class MainActivity : ComponentActivity() {
                         VoiceSettingsScreen(
                             voiceSettings = voiceSettings,
                             cloudVoiceService = cloudVoiceService,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+                    composable(Route.VOICE_BATCH) {
+                        VoiceBatchScreen(
+                            repository = repository,
+                            draftHolder = voiceDraftHolder,
                             onBack = { navController.popBackStack() }
                         )
                     }
@@ -180,5 +201,6 @@ class MainActivity : ComponentActivity() {
         const val CHARTS = "charts"
         const val CALENDAR = "calendar"
         const val VOICE_SETTINGS = "voice_settings"
+        const val VOICE_BATCH = "voice_batch"
     }
 }

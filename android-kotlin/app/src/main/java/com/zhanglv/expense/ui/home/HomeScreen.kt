@@ -103,7 +103,7 @@ import com.zhanglv.expense.domain.Money
 import com.zhanglv.expense.domain.TransactionRecord
 import com.zhanglv.expense.domain.TxType
 import com.zhanglv.expense.speech.CloudVoiceService
-import com.zhanglv.expense.speech.VoiceDraftHolder
+import com.zhanglv.expense.domain.VoiceDraftBatch
 import com.zhanglv.expense.ui.assets.PrivateAssetsPanel
 import com.zhanglv.expense.ui.voice.VoiceCaptureDialog
 import com.zhanglv.expense.ui.voice.VoiceMicIcon
@@ -140,7 +140,7 @@ fun HomeScreen(
     onOpenCalendar: (year: Int, month: Int) -> Unit,
     onOpenStats: (year: Int, month: Int) -> Unit,
     voiceSettings: VoiceSettings? = null,
-    voiceDraftHolder: VoiceDraftHolder? = null,
+    onVoiceDraftsReady: (VoiceDraftBatch) -> Unit,
     cloudVoiceService: CloudVoiceService? = null,
     onOpenVoiceSettings: () -> Unit = {},
     viewModel: HomeViewModel = viewModel(factory = HomeViewModelFactory(repository))
@@ -345,10 +345,9 @@ fun HomeScreen(
             voiceSettings = voiceSettings,
             cloudVoiceService = cloudVoiceService,
             repository = repository,
-            onDraftReady = { draft ->
+            onDraftsReady = { batch ->
                 showVoiceDialog = false
-                voiceDraftHolder?.submit(draft)
-                onAddRecord()
+                onVoiceDraftsReady(batch)
             },
             onOpenSettings = onOpenVoiceSettings,
             onDismiss = { showVoiceDialog = false }

@@ -27,6 +27,9 @@ object VoiceFastParser {
     private val UNSUPPORTED_DISCOUNT = Regex("""[一二三四五六七八九\d]+(?:\.[0-9]+)?折""")
     private val ADD_ARITHMETIC = Regex("""加(?!油)""")
     private val OUTGOING_RED_PACKET = Regex("""发红包|包红包|送红包|给.{0,8}红包""")
+    private val ENTRY_SEPARATOR = Regex("""[。！？!?；;\r\n]+|(?<!\d)[，,]|[，,](?!\d)""")
+    private val CONTINUATION = Regex("""然后|接着|另外|还有|且|以及|同样|分别|各花|各付|同一笔""")
+    private val LINKED_AMOUNTS = Regex("""合计|总共|总计|共计|一共|一起|其中|套餐|实付|实际支付|应付|打折|折扣|说错|改成""")
 
     private val INCOME_KEYWORDS = listOf(
         "工资", "薪资", "奖金", "红包", "报销", "退款", "返现", "兼职", "收益", "利息", "分红", "收入", "收到"
@@ -65,6 +68,44 @@ object VoiceFastParser {
         val hasCurrencyUnit: Boolean
     )
 
+    /** 只有每段都能独立判定时才拆分。拿不准的整段交给模型保留上下文。 */
+    fun parseIndependentEntries(
+        rawText: String,
+        today: LocalDate,
+        categories: Map<TxType, List<VoiceCategoryOption>>
+    ): List<VoiceFastResult>? {
+        val parts = rawText.split(ENTRY_SEPARATOR).map(String::trim).filter(String::isNotEmpty)
+        if (parts.isEmpty() || (parts.size > 1 && LINKED_AMOUNTS.containsMatchIn(rawText))) return null
+
+        var currentDate = today
+        return parts.map { part ->
+            if (CONTINUATION.containsMatchIn(part) || hasAmbiguousAmounts(part)) return null
+            val result = parse(part, today, categories)
+            if (result.draft.amountCents == null) return null
+            currentDate = result.explicitDate ?: currentDate
+            val draft = result.draft
+            val warnings = if (currentDate.isAfter(today) && result.explicitDate == null) {
+                draft.warnings + "识别为未来日期（${DateUtil.formatDate(currentDate)}），请确认"
+            } else {
+                draft.warnings
+            }
+            result.copy(draft = draft.copy(date = currentDate, warnings = warnings))
+        }
+    }
+
+    private fun hasAmbiguousAmounts(text: String): Boolean {
+        val amounts = amountTokens(text, preferCurrencyUnit = false)
+        val bareNumbers = bareNumberTokens(text)
+        if (amounts.isEmpty()) return bareNumbers.size > 1
+        if (amounts.size > 1) return true
+        val amount = amounts.single()
+        if (bareNumbers.any { number -> number.start >= amount.end || amount.start >= number.end }) return true
+
+        // 后半句即使缺金额，也可能是另一笔，先留给模型检查。
+        val tail = HALF_PAY.replace(text.substring(amount.end), "")
+        return INCOME_KEYWORDS.any { it in tail } || EXPENSE_KEYWORDS.any { it in tail }
+    }
+
     fun parse(
         rawText: String,
         today: LocalDate,
@@ -74,7 +115,7 @@ object VoiceFastParser {
         if (text.isEmpty()) {
             return VoiceFastResult(
                 draft = VoiceDraft(rawText = rawText, note = "", warnings = listOf("未识别到有效语音，请重试")),
-                hints = VoiceDraftHints(),
+                explicitDate = null,
                 highConfidence = false
             )
         }
@@ -98,15 +139,9 @@ object VoiceFastParser {
             note = text,
             warnings = warnings
         )
-        val hints = VoiceDraftHints(
-            type = inferredType,
-            amountCents = amountCents,
-            categoryId = category?.id,
-            date = inferredDate
-        )
         val highConfidence = amountCents != null && inferredType != null && category != null &&
             !complexArithmetic && !unsupportedDate
-        return VoiceFastResult(draft, hints, highConfidence)
+        return VoiceFastResult(draft, inferredDate, highConfidence)
     }
 
     private fun hasComplexArithmetic(text: String): Boolean {
@@ -166,7 +201,7 @@ object VoiceFastParser {
         }.toList()
     }
 
-    private fun amountTokens(text: String): List<AmountToken> {
+    private fun amountTokens(text: String, preferCurrencyUnit: Boolean = true): List<AmountToken> {
         val raw = mutableListOf<AmountToken>()
 
         ARABIC_SUFFIX.findAll(text).forEach { match ->
@@ -201,7 +236,7 @@ object VoiceFastParser {
         }
 
         val hasUnitAmount = raw.any { it.hasCurrencyUnit }
-        val candidates = if (hasUnitAmount) raw.filter { it.hasCurrencyUnit } else raw
+        val candidates = if (preferCurrencyUnit && hasUnitAmount) raw.filter { it.hasCurrencyUnit } else raw
         val sorted = candidates.sortedWith(compareBy<AmountToken> { it.start }.thenByDescending { it.end })
         val result = mutableListOf<AmountToken>()
         for (token in sorted) {

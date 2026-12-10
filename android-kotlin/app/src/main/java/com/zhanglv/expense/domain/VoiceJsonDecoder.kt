@@ -1,6 +1,7 @@
 package com.zhanglv.expense.domain
 
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -17,84 +18,83 @@ object VoiceJsonDecoder {
     private val CODE_FENCE_CLOSE = Regex("\\s*```$")
     private val CURRENCY_CHARS = Regex("[\\s,，¥￥元块钱+]")
 
-    /**
-     * 紧凑 prompt：分类用 `id:名` 展示但只让模型输出 ID，字段名缩短，已知字段不再让模型重复输出。
-     */
     fun buildCompactSystemPrompt(
         today: LocalDate,
-        categories: Map<TxType, List<VoiceCategoryOption>>,
-        hints: VoiceDraftHints = VoiceDraftHints()
+        categories: Map<TxType, List<VoiceCategoryOption>>
     ): String {
         val weekday = today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.CHINA)
         val expenseList = categories[TxType.EXPENSE].orEmpty()
             .joinToString(" ") { "${it.id}:${it.name}" }
         val incomeList = categories[TxType.INCOME].orEmpty()
             .joinToString(" ") { "${it.id}:${it.name}" }
-        val known = buildList {
-            hints.type?.let { add("t=${if (it == TxType.EXPENSE) "e" else "i"}") }
-            hints.amountCents?.let { add("a=${Money.format(it)}") }
-            hints.categoryId?.let { add("c=$it") }
-            hints.date?.let { add("d=${DateUtil.formatDate(it)}") }
-        }.joinToString(" ")
-
         return buildString {
-            append("抽取账单；今天=${DateUtil.formatDate(today)}（$weekday）；只输出JSON，不要解释。\n")
+            append("抽取原文中所有独立账目，按原文顺序输出；今天=${DateUtil.formatDate(today)}（$weekday）。\n")
             append("分类仅用id：E:$expenseList|I:$incomeList\n")
-            append("输出键：t=e/i；a=个人实付元(两位小数或null)；c=id或null；d=yyyy-MM-dd或null；n<=12字或null。\n")
-            append("算术：折扣/满减/AA/每件×数量必须算最终实付并在n简述；算不清a=null。\n")
-            append("只补未知字段；已知字段不可改。\n")
-            if (known.isNotEmpty()) append("已知：$known\n")
+            append("只输出JSON对象 {\"items\":[{\"t\":\"e\",\"a\":\"12.00\",\"c\":null,\"d\":null,\"n\":\"午饭\"}]}。")
+            append("每笔独立填写t=e/i或null、a=个人金额元（两位小数或null）、c=id或null、d=yyyy-MM-dd或null、n=简短事由。\n")
+            append("一次消费的单价、数量、折扣、满减、AA、总价都属于同一笔，只记最终个人金额；算不清a=null。")
+            append("独立收支分别列出；金额不明也保留该笔；合计不另记。共享日期按语义应用，未提及日期可填null。")
+            append("无账目返回{\"items\":[]}，不要编造。")
         }
     }
 
-    /** 解码紧凑 schema；仍容忍旧字段名与模型包裹的代码块。hints 中已确定字段始终优先。 */
-    fun decodeCompact(
+    /** 整批解码，结构不完整时由调用端保留原文并提示重试。 */
+    fun decodeBatch(
         rawText: String,
         llmContent: String,
         today: LocalDate,
+        categories: Map<TxType, List<VoiceCategoryOption>>
+    ): VoiceDraftBatch {
+        val cleaned = cleanResponse(llmContent)
+        val items = runCatching {
+            val reader = JSONTokener(cleaned)
+            val root = reader.nextValue() as? JSONObject
+            if (reader.nextClean() == '\u0000') root?.optJSONArray("items") else null
+        }.getOrNull() ?: throw IllegalStateException("未能完整解析账单，可重试或按原文填入")
+        check(items.length() > 0) { "未识别到可记账的内容，可重试或按原文填入" }
+
+        val drafts = List(items.length()) { index ->
+            val row = items.optJSONObject(index)
+                ?: throw IllegalStateException("第 ${index + 1} 笔解析不完整，可重试或按原文填入")
+            check(row.length() > 0) { "第 ${index + 1} 笔解析不完整，可重试或按原文填入" }
+            decodeRow(rawText, row, today, categories, keepOriginalNote = items.length() == 1)
+        }
+        return VoiceDraftBatch(rawText, drafts)
+    }
+
+    private fun decodeRow(
+        rawText: String,
+        obj: JSONObject,
+        today: LocalDate,
         categories: Map<TxType, List<VoiceCategoryOption>>,
-        hints: VoiceDraftHints = VoiceDraftHints()
+        keepOriginalNote: Boolean
     ): VoiceDraft {
         val fallbackNote = rawText.trim()
-        val jsonSlice = extractJsonObject(llmContent)
-            ?: return compactFallback(rawText, fallbackNote, today, categories, hints, "未能自动解析语音内容，请手动核对")
-        val obj = runCatching { JSONObject(jsonSlice) }.getOrNull()
-            ?: return compactFallback(
-                rawText, fallbackNote, today, categories, hints, "未能自动解析语音内容，请手动核对"
-            )
-
         val rawType = (obj.opt("t") ?: obj.opt("type"))?.takeUnless { it == JSONObject.NULL }
             ?.toString()?.trim()?.lowercase(Locale.US).orEmpty()
-        val typeKnown = hints.type != null || rawType in setOf("e", "i", "expense", "income")
-        val type = hints.type ?: when (rawType) {
+        val typeKnown = rawType in setOf("e", "i", "expense", "income")
+        val type = when (rawType) {
             "i", "income" -> TxType.INCOME
             else -> TxType.EXPENSE
         }
 
-        val amountCents = hints.amountCents
-            ?: parseAmountCents(obj.opt("a") ?: obj.opt("amount_yuan"))
-        val category = hints.categoryId?.let { findCategoryById(categories, type, it) }
-            ?: findCategoryFromJson(obj, categories, type)
+        val amountCents = parseAmountCents(obj.opt("a") ?: obj.opt("amount_yuan"))
+        val category = findCategoryFromJson(obj, categories, type)
 
-        val parsedDate = hints.date ?: run {
-            val rawDate = (obj.opt("d") ?: obj.opt("date"))?.takeUnless { it == JSONObject.NULL }
-                ?.toString()?.trim().orEmpty()
-            rawDate.takeIf { it.isNotEmpty() }?.let { DateUtil.parseDate(it) }
-        }
+        val rawDate = (obj.opt("d") ?: obj.opt("date"))?.takeUnless { it == JSONObject.NULL }
+            ?.toString()?.trim().orEmpty()
+        val parsedDate = DateUtil.parseDate(rawDate)
         val date = parsedDate ?: today
 
         val jsonNote = (obj.opt("n") ?: obj.opt("note"))?.takeUnless { it == JSONObject.NULL }
             ?.toString()?.trim().orEmpty()
-        val note = if (jsonNote.isBlank() || amountCents == null) {
-            fallbackNote.ifEmpty { jsonNote }
-        } else {
-            jsonNote
-        }
+        val note = if (keepOriginalNote && (jsonNote.isEmpty() || amountCents == null)) fallbackNote else jsonNote
 
         val warnings = mutableListOf<String>()
         if (!typeKnown) warnings.add("未能确定收支类型，默认按支出处理")
         if (amountCents == null) warnings.add("未能确定有效金额，请手动输入")
         if (category == null) warnings.add("未匹配到分类，请手动选择")
+        if (rawDate.isNotEmpty() && parsedDate == null) warnings.add("日期无效，已暂填今天，请核对")
         if (date.isAfter(today)) {
             warnings.add("识别为未来日期（${DateUtil.formatDate(date)}），请确认")
         }
@@ -107,26 +107,6 @@ object VoiceJsonDecoder {
             date = date,
             note = note,
             warnings = warnings
-        )
-    }
-
-    private fun compactFallback(
-        rawText: String,
-        fallbackNote: String,
-        today: LocalDate,
-        categories: Map<TxType, List<VoiceCategoryOption>>,
-        hints: VoiceDraftHints,
-        message: String
-    ): VoiceDraft {
-        val type = hints.type ?: TxType.EXPENSE
-        return VoiceDraft(
-            rawText = rawText,
-            type = type,
-            amountCents = hints.amountCents,
-            categoryName = hints.categoryId?.let { findCategoryById(categories, type, it)?.name },
-            date = hints.date ?: today,
-            note = fallbackNote,
-            warnings = listOf(message)
         )
     }
 
@@ -155,14 +135,10 @@ object VoiceJsonDecoder {
         else -> value.toString().trim().toLongOrNull()
     }
 
-    private fun extractJsonObject(llmContent: String): String? {
-        var cleaned = THINK_BLOCK.replace(llmContent, "").trim()
-        cleaned = CODE_FENCE_OPEN.replace(cleaned, "").trim()
-        cleaned = CODE_FENCE_CLOSE.replace(cleaned, "").trim()
-        val start = cleaned.indexOf('{')
-        val end = cleaned.lastIndexOf('}')
-        if (start < 0 || end <= start) return null
-        return cleaned.substring(start, end + 1)
+    private fun cleanResponse(content: String): String {
+        val withoutThinking = THINK_BLOCK.replace(content, "").trim()
+        val withoutOpener = CODE_FENCE_OPEN.replace(withoutThinking, "")
+        return CODE_FENCE_CLOSE.replace(withoutOpener, "").trim()
     }
 
     private fun parseAmountCents(rawValue: Any?): Long? {

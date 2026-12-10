@@ -13,6 +13,7 @@ import com.zhanglv.expense.domain.BackupData
 import com.zhanglv.expense.domain.BackupTransaction
 import com.zhanglv.expense.domain.LedgerException
 import com.zhanglv.expense.domain.MonthPoint
+import com.zhanglv.expense.domain.NewTransaction
 import com.zhanglv.expense.domain.TransactionRecord
 import com.zhanglv.expense.domain.TxType
 import kotlinx.coroutines.flow.Flow
@@ -137,18 +138,28 @@ class LedgerRepository(
         note: String,
         date: LocalDate
     ) {
-        requireValidAmount(amountCents)
-        requireCategory(categoryId, type)
-        transactionDao.insert(
-            TransactionEntity(
-                type = type.code,
-                amountCents = amountCents,
-                categoryId = categoryId,
-                note = note.trim(),
-                dateEpochDay = DateUtil.toEpochDay(date),
-                createdMs = System.currentTimeMillis()
-            )
-        )
+        addRecords(listOf(NewTransaction(type, amountCents, categoryId, note, date)))
+    }
+
+    /** 同批账目在一个事务中校验并写入。任一笔失败时整批回滚。 */
+    suspend fun addRecords(records: List<NewTransaction>) {
+        db.withTransaction {
+            val createdMs = System.currentTimeMillis()
+            for (record in records) {
+                requireValidAmount(record.amountCents)
+                requireCategory(record.categoryId, record.type)
+                transactionDao.insert(
+                    TransactionEntity(
+                        type = record.type.code,
+                        amountCents = record.amountCents,
+                        categoryId = record.categoryId,
+                        note = record.note.trim(),
+                        dateEpochDay = DateUtil.toEpochDay(record.date),
+                        createdMs = createdMs
+                    )
+                )
+            }
+        }
     }
 
     /** 按 id 更新账目，保留原始创建时间。 */

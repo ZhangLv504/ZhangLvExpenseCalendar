@@ -5,7 +5,7 @@ import com.zhanglv.expense.domain.CategoryRecord
 import com.zhanglv.expense.domain.LlmRetryPolicy
 import com.zhanglv.expense.domain.TxType
 import com.zhanglv.expense.domain.VoiceCategoryOption
-import com.zhanglv.expense.domain.VoiceDraft
+import com.zhanglv.expense.domain.VoiceDraftBatch
 import com.zhanglv.expense.domain.VoiceFastParser
 import com.zhanglv.expense.domain.VoiceJsonDecoder
 import kotlinx.coroutines.CancellationException
@@ -47,7 +47,7 @@ class CloudVoiceService {
         today: LocalDate = LocalDate.now(),
         onStage: (String) -> Unit,
         onRawText: (String) -> Unit = {}
-    ): VoiceDraft {
+    ): VoiceDraftBatch {
         try {
             onStage("正在转写语音…")
             val rawText = transcribe(audioFile, config)
@@ -121,23 +121,25 @@ class CloudVoiceService {
         config: VoiceConfig,
         categories: List<CategoryRecord>,
         today: LocalDate = LocalDate.now()
-    ): VoiceDraft = withContext(Dispatchers.IO) {
+    ): VoiceDraftBatch = withContext(Dispatchers.IO) {
         val cleanText = rawText.trim()
         if (cleanText.isEmpty()) {
             throw IllegalStateException("请输入或说出账目内容")
         }
 
         val categoryOptions = toCategoryOptions(categories)
-        val fast = VoiceFastParser.parse(cleanText, today, categoryOptions)
-        if (fast.highConfidence) {
-            return@withContext fast.draft
+        val localEntries = VoiceFastParser.parseIndependentEntries(cleanText, today, categoryOptions)
+        if (localEntries != null && (
+                localEntries.all { it.highConfidence } || (!config.isLlmConfigured && localEntries.size == 1)
+            )
+        ) {
+            return@withContext VoiceDraftBatch(cleanText, localEntries.map { it.draft })
         }
         if (!config.isLlmConfigured) {
-            if (fast.draft.amountCents != null) return@withContext fast.draft
-            throw IllegalStateException("未配置大模型接口与 API Key")
+            throw IllegalStateException("这段账目需要智能解析。请配置大模型接口，或将账目分行并补全金额")
         }
 
-        val systemPrompt = VoiceJsonDecoder.buildCompactSystemPrompt(today, categoryOptions, fast.hints)
+        val systemPrompt = VoiceJsonDecoder.buildCompactSystemPrompt(today, categoryOptions)
         val endpoint = "${config.effectiveLlmBaseUrl}/chat/completions"
         val apiKey = config.effectiveLlmApiKey
 
@@ -167,7 +169,7 @@ class CloudVoiceService {
         }
 
         val content = extractAssistantContent(body)
-        VoiceJsonDecoder.decodeCompact(cleanText, content, today, categoryOptions, fast.hints)
+        VoiceJsonDecoder.decodeBatch(cleanText, content, today, categoryOptions)
     }
 
     suspend fun testConnection(config: VoiceConfig): Result<String> = withContext(Dispatchers.IO) {
@@ -243,7 +245,7 @@ class CloudVoiceService {
         return JSONObject().apply {
             put("model", model)
             put("temperature", 0.0)
-            put("max_tokens", 256)
+            put("max_tokens", 1200)
             put("messages", messages)
             if (includeThinkingControl) {
                 put("enable_thinking", false)
@@ -309,7 +311,9 @@ class CloudVoiceService {
         val root = JSONObject(body)
         val choices = root.optJSONArray("choices") ?: return ""
         if (choices.length() == 0) return ""
-        val message = choices.getJSONObject(0).optJSONObject("message") ?: return ""
+        val choice = choices.getJSONObject(0)
+        check(choice.optString("finish_reason") != "length") { "解析结果过长，请将账目分成几段重试" }
+        val message = choice.optJSONObject("message") ?: return ""
         return message.optString("content", "")
     }
 

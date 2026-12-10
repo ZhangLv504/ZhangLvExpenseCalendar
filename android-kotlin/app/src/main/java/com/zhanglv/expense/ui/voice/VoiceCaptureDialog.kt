@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zhanglv.expense.data.LedgerRepository
 import com.zhanglv.expense.data.VoiceSettings
 import com.zhanglv.expense.domain.VoiceDraft
+import com.zhanglv.expense.domain.VoiceDraftBatch
 import com.zhanglv.expense.speech.AudioRecorder
 import com.zhanglv.expense.speech.CloudVoiceService
 import com.zhanglv.expense.ui.home.ZzzAcidGreen
@@ -165,7 +166,7 @@ fun VoiceCaptureDialog(
     voiceSettings: VoiceSettings,
     cloudVoiceService: CloudVoiceService,
     repository: LedgerRepository,
-    onDraftReady: (VoiceDraft) -> Unit,
+    onDraftsReady: (VoiceDraftBatch) -> Unit,
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -208,7 +209,7 @@ fun VoiceCaptureDialog(
         activeJob = scope.launch {
             try {
                 val categories = repository.getAllCategoriesOnce()
-                val draft = cloudVoiceService.transcribeAndParse(
+                val batch = cloudVoiceService.transcribeAndParse(
                     audioFile = file,
                     config = config,
                     categories = categories,
@@ -216,7 +217,7 @@ fun VoiceCaptureDialog(
                     onStage = { stageText = it },
                     onRawText = { lastRawText = it }
                 )
-                onDraftReady(draft)
+                onDraftsReady(batch)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -242,13 +243,12 @@ fun VoiceCaptureDialog(
     fun fillOriginal(text: String) {
         val clean = text.trim()
         if (clean.isEmpty()) return
-        onDraftReady(
-            VoiceDraft(
-                rawText = clean,
-                note = clean,
-                warnings = listOf("已保留原文，请手动补充金额或分类")
-            )
+        val draft = VoiceDraft(
+            rawText = clean,
+            note = clean,
+            warnings = listOf("已保留原文，请手动补充金额或分类")
         )
+        onDraftsReady(VoiceDraftBatch(clean, listOf(draft)))
     }
 
     fun retryParse(text: String) {
@@ -260,13 +260,13 @@ fun VoiceCaptureDialog(
         activeJob = scope.launch {
             try {
                 val categories = repository.getAllCategoriesOnce()
-                val draft = cloudVoiceService.parseText(
+                val batch = cloudVoiceService.parseText(
                     rawText = clean,
                     config = config,
                     categories = categories,
                     today = LocalDate.now()
                 )
-                onDraftReady(draft)
+                onDraftsReady(batch)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -279,7 +279,7 @@ fun VoiceCaptureDialog(
     fun submitQuickText() {
         val clean = quickText.trim()
         if (clean.isEmpty()) {
-            fallbackBanner = "请先输入或用输入法语音说出一句账单"
+            fallbackBanner = "请先输入账目，或用输入法麦克风录入"
             return
         }
         lastRawText = clean
@@ -356,7 +356,7 @@ fun VoiceCaptureDialog(
         val headerTitle = when (mode) {
             CaptureMode.RECORDING -> "正在聆听"
             CaptureMode.PROCESSING -> "语音解析中"
-            CaptureMode.TEXT_FALLBACK -> "一句话速记"
+            CaptureMode.TEXT_FALLBACK -> "文字速记"
             CaptureMode.ERROR -> "语音识别提示"
         }
 
@@ -517,7 +517,7 @@ fun VoiceCaptureDialog(
                             modifier = Modifier.fillMaxWidth(),
                             value = quickText,
                             onValueChange = { quickText = it },
-                            label = "输入或用输入法语音说一笔账",
+                            label = "输入账目，多笔可换行",
                             minLines = 2
                         )
                         FlowRow(

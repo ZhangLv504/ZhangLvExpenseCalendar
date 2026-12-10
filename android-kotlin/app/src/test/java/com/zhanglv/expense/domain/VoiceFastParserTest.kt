@@ -35,7 +35,6 @@ class VoiceFastParserTest {
         assertEquals(3500L, result.draft.amountCents)
         assertEquals("餐饮", result.draft.categoryName)
         assertEquals(today, result.draft.date)
-        assertEquals(1L, result.hints.categoryId)
     }
 
     @Test
@@ -130,7 +129,7 @@ class VoiceFastParserTest {
         val result = VoiceFastParser.parse("上周五午饭35块", today, categories)
 
         assertFalse(result.highConfidence)
-        assertNull(result.hints.date)
+        assertNull(result.explicitDate)
         assertEquals(today, result.draft.date)
     }
 
@@ -156,5 +155,43 @@ class VoiceFastParserTest {
         assertFalse(result.highConfidence)
         assertNull(result.draft.amountCents)
         assertTrue(result.draft.warnings.isNotEmpty())
+    }
+
+    @Test
+    fun parsesSeparateEntriesInOrderAndInheritsDateUntilExplicitChange() {
+        val entries = requireNotNull(VoiceFastParser.parseIndependentEntries(
+            "昨天午饭35块，打车20块；今天工资五千。", today, categories
+        ))
+
+        assertTrue(entries.all { it.highConfidence })
+        assertEquals(listOf(3500L, 2000L, 500000L), entries.map { it.draft.amountCents })
+        assertEquals(listOf("餐饮", "交通", "工资"), entries.map { it.draft.categoryName })
+        assertEquals(listOf(today.minusDays(1), today.minusDays(1), today), entries.map { it.draft.date })
+        assertEquals(TxType.INCOME, entries.last().draft.type)
+    }
+
+    @Test
+    fun keepsSingleEntryAndDistinguishesDecimalPointFromEntryBoundary() {
+        val single = requireNotNull(VoiceFastParser.parseIndependentEntries("午饭35.5元。", today, categories))
+        assertEquals(3550L, single.single().draft.amountCents)
+        val multi = requireNotNull(VoiceFastParser.parseIndependentEntries("午饭35.5元\n打车12.6元", today, categories))
+        assertEquals(listOf(3550L, 1260L), multi.map { it.draft.amountCents })
+    }
+
+    @Test
+    fun leavesJoinedEntriesAndLinkedAmountsForContextualParsing() {
+        listOf(
+            "午饭35元打车20",
+            "午饭35元打车二十",
+            "午饭35元打车",
+            "午饭35元，然后打车",
+            "火锅320元，三人AA",
+            "咖啡每杯18元，买了两杯",
+            "午饭35元，打车20元，一共55元",
+            "午饭35元，餐饮实付20元",
+            "上周五午饭35元，今天打车20元"
+        ).forEach { text ->
+            assertNull(text, VoiceFastParser.parseIndependentEntries(text, today, categories))
+        }
     }
 }
