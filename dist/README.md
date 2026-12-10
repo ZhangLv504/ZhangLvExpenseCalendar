@@ -33,6 +33,7 @@ APK 不入库，仅在本机 `dist/` 保留备份。本文件记录每个交付�
 | 1.13.0 | 29 | universal（arm64-v8a / armeabi-v7a / x86 / x86_64） | `zhanglv-expense-1.13.0-universal-release.apk` | `1f15907e0f2460d614dd8b1346513122adb7719faca308794e9708c93a68bc26` | `v1.13.0` | K14：备份导出加密（AES-256-GCM + PBKDF2，JSON 信封），导入解密并兼容旧明文备份；私密资产/负债随备份。正式签名 v2/v3，可覆盖 1.12.0。38 项单测通过；模拟器完成加密导出/含私密数据恢复/旧备份兼容走查，真机未验证。 |
 | 1.14.0 | 30 | universal（arm64-v8a / armeabi-v7a / x86 / x86_64） | `zhanglv-expense-1.14.0-universal-release.apk` | `b160faa477985d608fb2e9380f88f7ea24a56c94ee14bcf0a73139273d7b7d0e` | `v1.14.0` | K15：语音记账（原生录音 + 云端 STT/LLM 结构化解析、保守本地快速解析省 token、紧凑 Prompt、HTTP 异常受控重试、文字速记兜底、语音设置页），补修中文大数/复杂算术/日期误判导致的静默错账。正式签名 v2/v3，可覆盖 1.13.0。65 项单测通过；模拟器与真机未验证。 |
 | 1.15.0 | 31 | universal（arm64-v8a / armeabi-v7a / x86 / x86_64） | `zhanglv-expense-1.15.0-universal-release.apk` | `3a41f3aacd81d0c8d0dc6f44018d1fd695a7d2d23d2a191ef1039022b22c205b` | `v1.15.0` | K16：多笔语音及文字记账，逐笔核对、编辑、移除和批量保存。正式签名 v2/v3，证书与 1.14.0 一致。68 项 JVM 单测通过，同代码调试包通过模拟器文字速记验收，真机录音与云端拆分待验收。 |
+| 1.16.0 | 32 | universal（arm64-v8a / armeabi-v7a / x86 / x86_64） | `zhanglv-expense-1.16.0-universal-release.apk` | `fcaf72f32f2716bb09e64078852d7b65836a4df6d0541fb500472e9482cd40ae` | `v1.16.0` | K17：本地与大模型解析提示、转写及大模型分项用量和费用。正式签名 v2/v3，证书与 1.15.0 一致。74 项 JVM 测试通过，模拟器覆盖升级和用量记录入口通过，真机真实云端计费待验收。 |
 
 > **架构分界**：1.1.0 起为 Kotlin + Jetpack Compose + Room 原生实现，Qt 版冻结在 1.0.6。
 > 新架构不读取旧 Qt 账本文件；旧版 JSON 备份的导入在 K5 以临时迁移器提供，导入完成后可移除。

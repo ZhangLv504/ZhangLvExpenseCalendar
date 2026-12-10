@@ -4,10 +4,16 @@ import com.zhanglv.expense.data.VoiceConfig
 import com.zhanglv.expense.domain.CategoryRecord
 import com.zhanglv.expense.domain.LlmRetryPolicy
 import com.zhanglv.expense.domain.TxType
+import com.zhanglv.expense.domain.VoiceApiUsage
 import com.zhanglv.expense.domain.VoiceCategoryOption
 import com.zhanglv.expense.domain.VoiceDraftBatch
 import com.zhanglv.expense.domain.VoiceFastParser
 import com.zhanglv.expense.domain.VoiceJsonDecoder
+import com.zhanglv.expense.domain.VoiceParsing
+import com.zhanglv.expense.domain.VoicePricing
+import com.zhanglv.expense.domain.VoiceServiceKind
+import com.zhanglv.expense.domain.VoiceTokens
+import com.zhanglv.expense.domain.VoiceUsageRecorder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -42,24 +48,30 @@ class CloudVoiceService {
 
     suspend fun transcribeAndParse(
         audioFile: File,
+        durationMs: Long,
         config: VoiceConfig,
         categories: List<CategoryRecord>,
+        usage: VoiceUsageRecorder,
         today: LocalDate = LocalDate.now(),
         onStage: (String) -> Unit,
         onRawText: (String) -> Unit = {}
     ): VoiceDraftBatch {
         try {
             onStage("正在转写语音…")
-            val rawText = transcribe(audioFile, config)
+            val rawText = transcribe(audioFile, durationMs, config, usage)
             onRawText(rawText)
-            onStage("正在智能解析账单…")
-            return parseText(rawText, config, categories, today)
+            return parseText(rawText, config, categories, usage, today, onStage)
         } finally {
             audioFile.delete()
         }
     }
 
-    suspend fun transcribe(audioFile: File, config: VoiceConfig): String = withContext(Dispatchers.IO) {
+    private suspend fun transcribe(
+        audioFile: File,
+        durationMs: Long,
+        config: VoiceConfig,
+        usage: VoiceUsageRecorder
+    ): String = withContext(Dispatchers.IO) {
         if (!config.isSttConfigured) {
             throw IllegalStateException("未配置语音识别接口与 API Key")
         }
@@ -76,6 +88,7 @@ class CloudVoiceService {
             setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
         }
 
+        var call = VoiceApiUsage(VoiceServiceKind.TRANSCRIPTION, config.sttModel, null, durationMs)
         try {
             DataOutputStream(connection.outputStream).use { out ->
                 // model 字段
@@ -96,11 +109,17 @@ class CloudVoiceService {
             }
 
             val code = connection.responseCode
+            call = call.copy(httpStatus = code)
             val body = readResponseBody(connection, code)
             if (code !in 200..299) {
                 throw IllegalStateException(formatHttpError(code, body))
             }
-            val text = JSONObject(body).optString("text", "").trim()
+            call = call.copy(estimatedYuan = VoicePricing.transcription(
+                config.normalizedSttBaseUrl, config.sttModel, durationMs, config.sttYuanPerSecond
+            ))
+            val response = JSONObject(body)
+            call = call.copy(tokens = VoiceTokens.fromResponse(response))
+            val text = response.optString("text", "").trim()
             if (text.isEmpty()) {
                 throw IllegalStateException("未识别到有效语音，请靠近麦克风重试")
             }
@@ -113,6 +132,7 @@ class CloudVoiceService {
             throw IllegalStateException("网络连接失败，请检查网络后重试", e)
         } finally {
             connection.disconnect()
+            usage.record(call)
         }
     }
 
@@ -120,28 +140,47 @@ class CloudVoiceService {
         rawText: String,
         config: VoiceConfig,
         categories: List<CategoryRecord>,
-        today: LocalDate = LocalDate.now()
+        usage: VoiceUsageRecorder,
+        today: LocalDate = LocalDate.now(),
+        onStage: (String) -> Unit
     ): VoiceDraftBatch = withContext(Dispatchers.IO) {
         val cleanText = rawText.trim()
         if (cleanText.isEmpty()) {
             throw IllegalStateException("请输入或说出账目内容")
         }
 
+        onStage("正在尝试本地解析…")
         val categoryOptions = toCategoryOptions(categories)
         val localEntries = VoiceFastParser.parseIndependentEntries(cleanText, today, categoryOptions)
         if (localEntries != null && (
                 localEntries.all { it.highConfidence } || (!config.isLlmConfigured && localEntries.size == 1)
             )
         ) {
+            usage.markParsing(VoiceParsing.LOCAL)
+            onStage("本地解析完成")
             return@withContext VoiceDraftBatch(cleanText, localEntries.map { it.draft })
         }
         if (!config.isLlmConfigured) {
             throw IllegalStateException("这段账目需要智能解析。请配置大模型接口，或将账目分行并补全金额")
         }
 
+        usage.markParsing(VoiceParsing.MODEL)
+        onStage("正在调用大模型…")
         val systemPrompt = VoiceJsonDecoder.buildCompactSystemPrompt(today, categoryOptions)
         val endpoint = "${config.effectiveLlmBaseUrl}/chat/completions"
         val apiKey = config.effectiveLlmApiKey
+        val recordAttempt: (LlmHttpResult?) -> Unit = { response ->
+            val root = response?.let { runCatching { JSONObject(it.body) }.getOrNull() }
+            val model = root?.optString("model")?.takeIf { it.isNotBlank() } ?: config.llmModel
+            val tokens = VoiceTokens.fromResponse(root)
+            val matchesConfig = model == config.llmModel
+            val estimate = VoicePricing.model(
+                config.effectiveLlmBaseUrl, model, tokens,
+                config.llmInputYuanPerMillion.takeIf { matchesConfig }.orEmpty(),
+                config.llmOutputYuanPerMillion.takeIf { matchesConfig }.orEmpty()
+            )
+            usage.record(VoiceApiUsage(VoiceServiceKind.MODEL, model, response?.code, tokens = tokens, estimatedYuan = estimate))
+        }
 
         // Qwen3 系列关闭慢思考可显著省 token；其他兼容平台不带扩展字段，避免 400 后的重复请求。
         val includeThinkingControl = config.llmModel.contains("Qwen3", ignoreCase = true)
@@ -151,7 +190,7 @@ class CloudVoiceService {
             userText = cleanText,
             includeThinkingControl = includeThinkingControl
         )
-        var result = postChatWithRetry(endpoint, apiKey, primaryBody)
+        var result = postChatWithRetry(endpoint, apiKey, primaryBody, recordAttempt)
         if (result.code == 400 && includeThinkingControl) {
             val fallbackBody = buildChatRequestBody(
                 model = config.llmModel,
@@ -159,7 +198,7 @@ class CloudVoiceService {
                 userText = cleanText,
                 includeThinkingControl = false
             )
-            result = postChatWithRetry(endpoint, apiKey, fallbackBody)
+            result = postChatWithRetry(endpoint, apiKey, fallbackBody, recordAttempt)
         }
 
         val (code, body, _, attempts) = result
@@ -256,17 +295,20 @@ class CloudVoiceService {
     private suspend fun postChatWithRetry(
         endpoint: String,
         apiKey: String,
-        payload: String
+        payload: String,
+        onAttempt: (LlmHttpResult?) -> Unit
     ): LlmHttpResult {
         var lastTransport: LlmTransportException? = null
         repeat(LlmRetryPolicy.MAX_ATTEMPTS) { attempt ->
             try {
                 val result = postJson(endpoint, apiKey, payload)
+                onAttempt(result)
                 if (!LlmRetryPolicy.shouldRetryHttp(result.code, attempt)) {
                     return result.copy(attempts = attempt + 1)
                 }
                 delay(LlmRetryPolicy.delayMs(result.retryAfterSeconds, attempt))
             } catch (e: LlmTransportException) {
+                onAttempt(null)
                 if (!LlmRetryPolicy.shouldRetryTransport(e.cause) ||
                     attempt == LlmRetryPolicy.MAX_ATTEMPTS - 1
                 ) {

@@ -59,6 +59,7 @@ import com.zhanglv.expense.data.LedgerRepository
 import com.zhanglv.expense.data.VoiceSettings
 import com.zhanglv.expense.domain.VoiceDraft
 import com.zhanglv.expense.domain.VoiceDraftBatch
+import com.zhanglv.expense.domain.VoiceUsageRecorder
 import com.zhanglv.expense.speech.AudioRecorder
 import com.zhanglv.expense.speech.CloudVoiceService
 import com.zhanglv.expense.ui.home.ZzzAcidGreen
@@ -100,6 +101,7 @@ import java.util.Locale
 private enum class CaptureMode {
     RECORDING,
     PROCESSING,
+    RESULT,
     TEXT_FALLBACK,
     ERROR
 }
@@ -186,6 +188,8 @@ fun VoiceCaptureDialog(
     var elapsedMs by remember { mutableLongStateOf(0L) }
     var amplitudes by remember { mutableStateOf(List(7) { 0.2f }) }
     var activeJob by remember { mutableStateOf<Job?>(null) }
+    var currentUsage by remember { mutableStateOf<VoiceUsageRecorder?>(null) }
+    var completedBatch by remember { mutableStateOf<VoiceDraftBatch?>(null) }
 
     fun finishRecording() {
         if (mode != CaptureMode.RECORDING) return
@@ -206,18 +210,23 @@ fun VoiceCaptureDialog(
         stageText = "正在转写语音…"
         lastRawText = null
         activeJob?.cancel()
+        val usage = voiceSettings.usageHistory.start()
+        currentUsage = usage
         activeJob = scope.launch {
             try {
                 val categories = repository.getAllCategoriesOnce()
                 val batch = cloudVoiceService.transcribeAndParse(
                     audioFile = file,
+                    durationMs = durationMs,
                     config = config,
                     categories = categories,
+                    usage = usage,
                     today = LocalDate.now(),
                     onStage = { stageText = it },
                     onRawText = { lastRawText = it }
                 )
-                onDraftsReady(batch)
+                completedBatch = batch
+                mode = CaptureMode.RESULT
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -255,8 +264,9 @@ fun VoiceCaptureDialog(
         val clean = text.trim()
         if (clean.isEmpty()) return
         mode = CaptureMode.PROCESSING
-        stageText = "正在智能解析账单…"
+        stageText = "正在尝试本地解析…"
         activeJob?.cancel()
+        val usage = currentUsage ?: voiceSettings.usageHistory.start().also { currentUsage = it }
         activeJob = scope.launch {
             try {
                 val categories = repository.getAllCategoriesOnce()
@@ -264,9 +274,12 @@ fun VoiceCaptureDialog(
                     rawText = clean,
                     config = config,
                     categories = categories,
-                    today = LocalDate.now()
+                    usage = usage,
+                    today = LocalDate.now(),
+                    onStage = { stageText = it }
                 )
-                onDraftsReady(batch)
+                completedBatch = batch
+                mode = CaptureMode.RESULT
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -283,6 +296,7 @@ fun VoiceCaptureDialog(
             return
         }
         lastRawText = clean
+        currentUsage = null
         retryParse(clean)
     }
 
@@ -356,6 +370,7 @@ fun VoiceCaptureDialog(
         val headerTitle = when (mode) {
             CaptureMode.RECORDING -> "正在聆听"
             CaptureMode.PROCESSING -> "语音解析中"
+            CaptureMode.RESULT -> "识别完成"
             CaptureMode.TEXT_FALLBACK -> "文字速记"
             CaptureMode.ERROR -> "语音识别提示"
         }
@@ -505,6 +520,23 @@ fun VoiceCaptureDialog(
                         }
                     }
 
+                    CaptureMode.RESULT -> {
+                        val batch = completedBatch
+                        if (batch != null) {
+                            currentUsage?.snapshot()?.let { VoiceUsageDetails(it) }
+                            Text("实际扣费以平台账单为准", style = MaterialTheme.typography.bodySmall)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                TextButton(onClick = onDismiss) { Text("取消") }
+                                LedgerButton(onClick = { onDraftsReady(batch) }) {
+                                    Text("核对 ${batch.drafts.size} 笔账单")
+                                }
+                            }
+                        }
+                    }
+
                     CaptureMode.TEXT_FALLBACK -> {
                         fallbackBanner?.let { msg ->
                             Text(
@@ -566,6 +598,7 @@ fun VoiceCaptureDialog(
                                 color = MaterialTheme.colorScheme.error
                             )
                         }
+                        currentUsage?.snapshot()?.takeIf { it.calls.isNotEmpty() }?.let { VoiceUsageDetails(it) }
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),

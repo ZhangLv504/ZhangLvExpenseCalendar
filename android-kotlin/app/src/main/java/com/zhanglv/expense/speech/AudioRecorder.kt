@@ -3,6 +3,7 @@ package com.zhanglv.expense.speech
 import android.content.Context
 import android.media.MediaRecorder
 import android.os.Build
+import android.os.SystemClock
 import java.io.File
 
 /**
@@ -33,7 +34,7 @@ class AudioRecorder(context: Context) {
         }
         recorder = instance
         outputFile = file
-        startedAtMs = System.currentTimeMillis()
+        startedAtMs = SystemClock.elapsedRealtime()
         return file
     }
 
@@ -42,7 +43,7 @@ class AudioRecorder(context: Context) {
     fun stopAndGetFile(): Pair<File, Long> {
         val current = recorder ?: throw IllegalStateException("未处于录音状态")
         val file = outputFile ?: throw IllegalStateException("录音文件不存在")
-        val durationMs = (System.currentTimeMillis() - startedAtMs).coerceAtLeast(0L)
+        val durationMs = (SystemClock.elapsedRealtime() - startedAtMs).coerceAtLeast(0L)
         recorder = null
         outputFile = null
         try {

@@ -27,6 +27,7 @@ import com.zhanglv.expense.ui.theme.ThemeScreen
 import com.zhanglv.expense.ui.theme.ZhangLvTheme
 import com.zhanglv.expense.ui.voice.VoiceBatchScreen
 import com.zhanglv.expense.ui.voice.VoiceSettingsScreen
+import com.zhanglv.expense.ui.voice.VoiceUsageScreen
 
 class MainActivity : ComponentActivity() {
 
@@ -100,6 +101,13 @@ class MainActivity : ComponentActivity() {
                         VoiceSettingsScreen(
                             voiceSettings = voiceSettings,
                             cloudVoiceService = cloudVoiceService,
+                            onOpenUsage = { navController.navigate(Route.VOICE_USAGE) },
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+                    composable(Route.VOICE_USAGE) {
+                        VoiceUsageScreen(
+                            history = voiceSettings.usageHistory,
                             onBack = { navController.popBackStack() }
                         )
                     }
@@ -201,6 +209,7 @@ class MainActivity : ComponentActivity() {
         const val CHARTS = "charts"
         const val CALENDAR = "calendar"
         const val VOICE_SETTINGS = "voice_settings"
+        const val VOICE_USAGE = "voice_usage"
         const val VOICE_BATCH = "voice_batch"
     }
 }

@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zhanglv.expense.data.VoiceConfig
 import com.zhanglv.expense.data.VoiceSettings
+import com.zhanglv.expense.domain.VoicePricing
 import com.zhanglv.expense.speech.CloudVoiceService
 import com.zhanglv.expense.ui.home.ZzzInkMuted
 import com.zhanglv.expense.ui.home.ZzzInkWhite
@@ -55,6 +56,7 @@ import kotlinx.coroutines.launch
 fun VoiceSettingsScreen(
     voiceSettings: VoiceSettings,
     cloudVoiceService: CloudVoiceService,
+    onOpenUsage: () -> Unit,
     onBack: () -> Unit
 ) {
     val saved by voiceSettings.config.collectAsStateWithLifecycle()
@@ -69,6 +71,23 @@ fun VoiceSettingsScreen(
     var llmBaseUrl by remember(saved) { mutableStateOf(saved.llmBaseUrl) }
     var llmApiKey by remember(saved) { mutableStateOf(saved.llmApiKey) }
     var llmModel by remember(saved) { mutableStateOf(saved.llmModel) }
+    val sttEndpoint = sttBaseUrl.trim().trimEnd('/')
+    val llmEndpoint = if (llmSameAsStt) sttEndpoint else llmBaseUrl.trim().trimEnd('/')
+    var sttRate by remember(saved, sttEndpoint, sttModel.trim()) {
+        mutableStateOf(saved.sttYuanPerSecond.takeIf {
+            sttEndpoint == saved.normalizedSttBaseUrl && sttModel.trim() == saved.sttModel
+        }.orEmpty())
+    }
+    var llmInputRate by remember(saved, llmEndpoint, llmModel.trim()) {
+        mutableStateOf(saved.llmInputYuanPerMillion.takeIf {
+            llmEndpoint == saved.effectiveLlmBaseUrl && llmModel.trim() == saved.llmModel
+        }.orEmpty())
+    }
+    var llmOutputRate by remember(saved, llmEndpoint, llmModel.trim()) {
+        mutableStateOf(saved.llmOutputYuanPerMillion.takeIf {
+            llmEndpoint == saved.effectiveLlmBaseUrl && llmModel.trim() == saved.llmModel
+        }.orEmpty())
+    }
 
     var showSttKey by remember { mutableStateOf(false) }
     var showLlmKey by remember { mutableStateOf(false) }
@@ -81,7 +100,10 @@ fun VoiceSettingsScreen(
         llmSameAsStt = llmSameAsStt,
         llmBaseUrl = llmBaseUrl,
         llmApiKey = llmApiKey,
-        llmModel = llmModel
+        llmModel = llmModel,
+        sttYuanPerSecond = sttRate,
+        llmInputYuanPerMillion = llmInputRate,
+        llmOutputYuanPerMillion = llmOutputRate
     )
 
     Scaffold(
@@ -90,7 +112,8 @@ fun VoiceSettingsScreen(
             LedgerTopBar(
                 title = "语音设置",
                 subtitle = "HDD // VOICE",
-                onBack = onBack
+                onBack = onBack,
+                actions = { TextButton(onClick = onOpenUsage) { Text("用量记录") } }
             )
         },
         bottomBar = {
@@ -123,6 +146,13 @@ fun VoiceSettingsScreen(
                     LedgerButton(
                         modifier = Modifier.weight(1f),
                         onClick = {
+                            if (listOf(sttRate, llmInputRate, llmOutputRate).any {
+                                    it.isNotBlank() && VoicePricing.parseRate(it) == null
+                                }
+                            ) {
+                                scope.launch { snackbarHostState.showSnackbar("单价须为非负数，最多九位小数") }
+                                return@LedgerButton
+                            }
                             voiceSettings.update(currentDraftConfig())
                             scope.launch { snackbarHostState.showSnackbar("语音设置已保存") }
                         }
@@ -303,6 +333,22 @@ fun VoiceSettingsScreen(
                 }
             }
 
+            LedgerPanel(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("费用估算", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "默认硅基流动模型有内置参考价。可为当前接口和模型填写自定义人民币单价，留空使用可用参考价。",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    VoiceRateField(sttRate, { sttRate = it }, "语音转写（元/秒）")
+                    VoiceRateField(llmInputRate, { llmInputRate = it }, "模型输入（元/百万 token）")
+                    VoiceRateField(llmOutputRate, { llmOutputRate = it }, "模型输出（元/百万 token）")
+                }
+            }
+
             Text(
                 text = "隐私提示：API Key 仅保存于本机应用私有目录，绝不会随账本备份文件导出；只有点击语音记账时才直连你配置的接口。",
                 style = MaterialTheme.typography.labelSmall,
@@ -310,4 +356,16 @@ fun VoiceSettingsScreen(
             )
         }
     }
+}
+
+@Composable
+private fun VoiceRateField(value: String, onValueChange: (String) -> Unit, label: String) {
+    LedgerTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = label,
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+    )
 }

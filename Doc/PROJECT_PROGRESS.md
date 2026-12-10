@@ -7,9 +7,9 @@
 
 | 项         | 当前值                                                       |
 | ---------- | ------------------------------------------------------------ |
-| 当前里程碑 | **K16 — 已交付**（同一段语音或文字可生成多笔草稿，逐笔核对后批量入库） |
-| 当前版本   | `android-kotlin` `1.15.0`（versionCode 31，正式签名包已交付）；Qt 侧 `1.0.6` 存档于 `archive/qt` |
-| 下一步动作 | 在真机用已配置的云端 Key 验证 1.15.0 的录音转写和多笔拆分，覆盖混合收支、AA 与折扣。真机操作遵守第 1.1 节 |
+| 当前里程碑 | **K17 — 已交付**（显示语音解析路径，分别记录转写和大模型用量及预估费用） |
+| 当前版本   | `android-kotlin` `1.16.0`（versionCode 32，正式签名包已交付）；Qt 侧 `1.0.6` 存档于 `archive/qt` |
+| 下一步动作 | 用真机和已配置的云端 Key 分别测试本地拆分和大模型拆分，核对识别完成页与用量记录。真机操作遵守第 1.1 节 |
 
 ## 1. 环境契约（锁定）
 
@@ -76,6 +76,7 @@
 | K14    | 备份加密导出/解密导入（含私密数据），兼容旧版明文备份 | 已交付（1.13.0） |
 | K15    | 语音记账（原生录音 + 云端 STT/LLM 结构化解析、保守本地快速解析省 token、紧凑 Prompt、异常受控重试、文字速记兜底、语音设置页） | 已交付（1.14.0） |
 | K16    | 同段语音及文字识别多笔账目，支持逐笔编辑、移除和事务化批量保存 | 已交付（1.15.0） |
+| K17    | 识别路径提示、转写和大模型分项用量与预估费用、最近 100 次本地记录 | 已交付（1.16.0） |
 
 #### 新路线设计决策（已锁定）
 
@@ -101,11 +102,12 @@
   - K14 = `1.13.0`（versionCode 29）
   - K15 = `1.14.0`（versionCode 30）
   - K16 = `1.15.0`（versionCode 31）
+  - K17 = `1.16.0`（versionCode 32）
   - 版本号在 `android-kotlin/app/build.gradle.kts` 的 `versionCode` / `versionName` 修改，构建命令 `gradlew.bat :app:assembleRelease`（签名自动取自 `signing/`）。
 - **仓库分支约定（2026-12-05 起）**：
   - `main`：**已清空**，不再存放任何代码（提交 `b7eb774`）。
   - `archive/qt`：Qt 版完整存档，停在最后一个 Qt 提交 `0a727b1`（1.0.6 / versionCode 14）。
-  - `feat/kotlin-k<N>`：Kotlin 新架构各阶段分支。K6–K14 位于 `feat/kotlin-theme`，K15 位于 `feat/kotlin-k15`，K16 位于 `feat/kotlin-k16`（当前）。
+  - `feat/kotlin-k<N>`：Kotlin 新架构各阶段分支。K6–K14 位于 `feat/kotlin-theme`，K15–K17 分别位于 `feat/kotlin-k15`、`feat/kotlin-k16`、`feat/kotlin-k17`（当前）。
   - 后续每个 K 阶段从上一阶段分支新建 `feat/kotlin-k<N>`，推该分支，不直接推 `main`。
 
 #### K0 验收（1.1.0 / versionCode 15）
@@ -530,6 +532,13 @@ ZhangLvExpense/
 
 ## 4. 验收结果
 
+### 4.K17 / 1.16.0
+
+- 在 `android-kotlin/` 执行 `gradlew.bat --offline --no-daemon :app:testDebugUnitTest :app:assembleRelease` 成功。74 项 JVM 测试通过，覆盖解析路径、分项计费、缺失用量、重试记录和本地记录序列化。云端路径使用本地模拟接口。
+- Android 15 x86_64 模拟器验证正式包从 1.15.0 覆盖升级、启动、打开语音设置及用量记录页。识别完成页和真实云端扣费待真机验收。
+- 正式 APK 为 `dist/zhanglv-expense-1.16.0-universal-release.apk`，包名 `com.zhanglv.expense`，versionCode 32，ABI 为 arm64-v8a、armeabi-v7a、x86、x86_64，SHA-256 为 `fcaf72f32f2716bb09e64078852d7b65836a4df6d0541fb500472e9482cd40ae`。v2/v3 签名验证通过，证书与 1.15.0 一致。
+- 真机验收时先说「午饭 35 元，打车 20 元」，核对本地解析及转写费用；再说「上周五午饭 35 元」，核对大模型解析、输入输出 token 和两项预估费用。取消草稿后，确认「语音设置 → 用量记录」仍能查看本次用量。
+
 ### 4.K16 / 1.15.0
 
 - 在 `android-kotlin/` 执行 `gradlew.bat --offline --no-daemon :app:testDebugUnitTest :app:assembleRelease` 成功。Gradle 复用的 JVM 报告为 68 项通过，0 失败、0 跳过。
@@ -841,6 +850,7 @@ ZhangLvExpense/
 
 ## 5. 变更日志
 
+- **K17 / 1.16.0（2026-12-10）**：显示实际解析渠道，识别结束后分项展示并记录语音转写与大模型用量、预估费用。74 项 JVM 单测通过，正式包通过模拟器覆盖安装和用量入口走查。
 - **K16 / 1.15.0（2026-12-10）**：一次语音或文字输入可生成多笔账单，确认页支持逐笔修改和移除，整批通过 Room 事务保存。正式签名包 versionCode 31，68 项 JVM 测试通过，同代码调试包通过模拟器文字速记保存和取消验收。
 - **K15 / 1.14.0（2026-12-09）**：新增语音记账（原生录音 + OpenAI 兼容云端 STT/LLM，用户自配 Key，密钥仅存本机且不入备份）；本地保守快速解析覆盖高频口语以省 token，复杂/歧义表达回退紧凑 Prompt；修复中文大数、非金额词、复杂算术、日期污染、发红包方向等静默错账问题；LLM 瞬时故障受控重试并保留原文恢复；文字速记兜底与语音设置页补齐。65 项单测全过；正式签名包 `dist/zhanglv-expense-1.14.0-universal-release.apk`（versionCode 30，v2/v3，可覆盖 1.13.0）；模拟器与真机未验证。
 - **K14 / 1.13.0（2026-12-06）**：备份导出统一加密（AES-256-GCM + PBKDF2WithHmacSHA256，JSON 信封），导入自动解密并兼容旧版明文备份；私密资产/负债随完整备份导出与恢复。单测 38 项全过；模拟器完成加密导出、含私密数据的解密恢复与旧备份兼容走查；正式签名包 `dist/zhanglv-expense-1.13.0-universal-release.apk`（versionCode 29，v2/v3，可覆盖 1.12.0）；真机未验证。

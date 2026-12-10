@@ -11,7 +11,10 @@ data class VoiceConfig(
     val llmSameAsStt: Boolean = true,
     val llmBaseUrl: String = DEFAULT_BASE_URL,
     val llmApiKey: String = "",
-    val llmModel: String = DEFAULT_LLM_MODEL
+    val llmModel: String = DEFAULT_LLM_MODEL,
+    val sttYuanPerSecond: String = "",
+    val llmInputYuanPerMillion: String = "",
+    val llmOutputYuanPerMillion: String = ""
 ) {
     val effectiveLlmBaseUrl: String
         get() = (if (llmSameAsStt) sttBaseUrl else llmBaseUrl).trim().trimEnd('/')
@@ -53,6 +56,7 @@ data class VoiceConfig(
  * 语音记账配置持久化（独立 SharedPreferences，绝不导出到账本备份文件）。
  */
 class VoiceSettings(context: Context) {
+    val usageHistory = VoiceUsageHistory(context)
 
     private val preferences =
         context.applicationContext.getSharedPreferences("zhanglv_voice_settings", Context.MODE_PRIVATE)
@@ -67,7 +71,10 @@ class VoiceSettings(context: Context) {
             sttModel = newConfig.sttModel.trim(),
             llmBaseUrl = newConfig.llmBaseUrl.trim(),
             llmApiKey = newConfig.llmApiKey.trim(),
-            llmModel = newConfig.llmModel.trim()
+            llmModel = newConfig.llmModel.trim(),
+            sttYuanPerSecond = newConfig.sttYuanPerSecond.trim(),
+            llmInputYuanPerMillion = newConfig.llmInputYuanPerMillion.trim(),
+            llmOutputYuanPerMillion = newConfig.llmOutputYuanPerMillion.trim()
         )
         preferences.edit()
             .putString(KEY_STT_BASE_URL, cleaned.sttBaseUrl)
@@ -77,6 +84,9 @@ class VoiceSettings(context: Context) {
             .putString(KEY_LLM_BASE_URL, cleaned.llmBaseUrl)
             .putString(KEY_LLM_API_KEY, cleaned.llmApiKey)
             .putString(KEY_LLM_MODEL, cleaned.llmModel)
+            .putString(KEY_STT_RATE, cleaned.sttYuanPerSecond)
+            .putString(KEY_LLM_INPUT_RATE, cleaned.llmInputYuanPerMillion)
+            .putString(KEY_LLM_OUTPUT_RATE, cleaned.llmOutputYuanPerMillion)
             .apply()
         _config.value = cleaned
     }
@@ -93,7 +103,10 @@ class VoiceSettings(context: Context) {
                 sttModel = VoiceConfig.DEFAULT_STT_MODEL,
                 llmSameAsStt = true,
                 llmBaseUrl = VoiceConfig.DEFAULT_BASE_URL,
-                llmModel = VoiceConfig.DEFAULT_LLM_MODEL
+                llmModel = VoiceConfig.DEFAULT_LLM_MODEL,
+                sttYuanPerSecond = "",
+                llmInputYuanPerMillion = "",
+                llmOutputYuanPerMillion = ""
             )
         )
     }
@@ -109,7 +122,10 @@ class VoiceSettings(context: Context) {
             ?.takeIf { it.isNotBlank() } ?: VoiceConfig.DEFAULT_BASE_URL,
         llmApiKey = preferences.getString(KEY_LLM_API_KEY, "") ?: "",
         llmModel = preferences.getString(KEY_LLM_MODEL, null)
-            ?.takeIf { it.isNotBlank() } ?: VoiceConfig.DEFAULT_LLM_MODEL
+            ?.takeIf { it.isNotBlank() } ?: VoiceConfig.DEFAULT_LLM_MODEL,
+        sttYuanPerSecond = preferences.getString(KEY_STT_RATE, "").orEmpty(),
+        llmInputYuanPerMillion = preferences.getString(KEY_LLM_INPUT_RATE, "").orEmpty(),
+        llmOutputYuanPerMillion = preferences.getString(KEY_LLM_OUTPUT_RATE, "").orEmpty()
     )
 
     private companion object {
@@ -120,5 +136,8 @@ class VoiceSettings(context: Context) {
         const val KEY_LLM_BASE_URL = "llm_base_url"
         const val KEY_LLM_API_KEY = "llm_api_key"
         const val KEY_LLM_MODEL = "llm_model"
+        const val KEY_STT_RATE = "stt_yuan_per_second"
+        const val KEY_LLM_INPUT_RATE = "llm_input_yuan_per_million"
+        const val KEY_LLM_OUTPUT_RATE = "llm_output_yuan_per_million"
     }
 }
