@@ -3,6 +3,7 @@ package com.zhanglv.expense.domain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Base64
 
 class BackupCodecTest {
 
@@ -40,6 +41,32 @@ class BackupCodecTest {
         assertEquals(5000000L, parsed.assets[0].amountCents)
         assertEquals(0, parsed.assets[0].kind)
         assertEquals(1, parsed.assets[1].kind)
+    }
+
+    @Test
+    fun `schema4 凭证图片可往返`() {
+        val bytes = byteArrayOf(1, 2, 3, 4)
+        val data = sampleData().copy(
+            receipts = listOf(
+                BackupReceipt(
+                    id = 1,
+                    transactionId = 1,
+                    fileName = "11111111-1111-1111-1111-111111111111.jpg",
+                    mimeType = "image/jpeg",
+                    sizeBytes = bytes.size.toLong(),
+                    createdMs = 1765000000002,
+                    bytesBase64 = Base64.getEncoder().encodeToString(bytes)
+                )
+            )
+        )
+
+        val parsed = BackupCodec.parse(BackupCodec.build(data, exportedAt = 1765000000000))
+
+        assertEquals(4, BackupCodec.SCHEMA)
+        assertEquals(1, parsed.receipts.size)
+        assertEquals(1L, parsed.receipts[0].transactionId)
+        assertEquals(bytes.size.toLong(), parsed.receipts[0].sizeBytes)
+        assertEquals(data.receipts[0].bytesBase64, parsed.receipts[0].bytesBase64)
     }
 
     @Test

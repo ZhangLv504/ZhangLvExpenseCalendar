@@ -29,8 +29,8 @@ android {
         applicationId = "com.zhanglv.expense"
         minSdk = 26
         targetSdk = 34
-        versionCode = 33
-        versionName = "1.17.0"
+        versionCode = 34
+        versionName = "1.18.0"
     }
 
     sourceSets.getByName("main").assets.srcDir(speechAssets)

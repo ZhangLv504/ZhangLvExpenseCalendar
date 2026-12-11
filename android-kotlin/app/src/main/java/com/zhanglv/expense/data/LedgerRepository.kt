@@ -1,5 +1,6 @@
 package com.zhanglv.expense.data
 
+import android.net.Uri
 import androidx.room.withTransaction
 import com.zhanglv.expense.domain.AssetKind
 import com.zhanglv.expense.domain.AssetRecord
@@ -10,16 +11,19 @@ import com.zhanglv.expense.domain.BackupAsset
 import com.zhanglv.expense.domain.BackupBudget
 import com.zhanglv.expense.domain.BackupCategory
 import com.zhanglv.expense.domain.BackupData
+import com.zhanglv.expense.domain.BackupReceipt
 import com.zhanglv.expense.domain.BackupTransaction
 import com.zhanglv.expense.domain.LedgerException
 import com.zhanglv.expense.domain.MonthPoint
 import com.zhanglv.expense.domain.NewTransaction
+import com.zhanglv.expense.domain.ReceiptRecord
 import com.zhanglv.expense.domain.TransactionRecord
 import com.zhanglv.expense.domain.TxType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.YearMonth
+import java.util.Base64
 
 /** 账本数据访问入口：UI 只经由它读写 SQLite。 */
 class LedgerRepository(
@@ -27,7 +31,9 @@ class LedgerRepository(
     private val categoryDao: CategoryDao,
     private val transactionDao: TransactionDao,
     private val budgetDao: BudgetDao,
-    private val assetDao: AssetDao
+    private val assetDao: AssetDao,
+    private val receiptDao: ReceiptDao,
+    private val receiptStore: ReceiptStore
 ) {
 
     /** 指定年月的账目（按日期倒序），金额单位：分。 */
@@ -188,9 +194,14 @@ class LedgerRepository(
     }
 
     suspend fun deleteRecord(id: Long) {
-        if (transactionDao.deleteById(id) == 0) {
-            throw LedgerException("账目不存在，可能已被删除")
+        val receipts = receiptDao.getByTransactionOnce(id)
+        db.withTransaction {
+            if (transactionDao.deleteById(id) == 0) {
+                throw LedgerException("账目不存在，可能已被删除")
+            }
+            receiptDao.deleteByTransaction(id)
         }
+        receipts.forEach { runCatching { receiptStore.delete(id, it.fileName) } }
     }
 
     /** 新增自定义分类；名称不能为空且同类型不可重名。 */
@@ -219,6 +230,43 @@ class LedgerRepository(
     suspend fun categoryCount(): Int = categoryDao.countAll()
 
     suspend fun transactionCount(): Int = transactionDao.countAll()
+
+    // ---- 账目凭证图片 ----
+
+    fun observeReceipts(transactionId: Long): Flow<List<ReceiptRecord>> =
+        receiptDao.observeByTransaction(transactionId).map { rows -> rows.map { it.toRecord() } }
+
+    suspend fun getReceiptsOnce(transactionId: Long): List<ReceiptRecord> =
+        receiptDao.getByTransactionOnce(transactionId).map { it.toRecord() }
+
+    /** 给已保存账目添加凭证图片：先写文件，再写元数据；任一失败都不留半成品。 */
+    suspend fun addReceipt(transactionId: Long, uri: Uri): ReceiptRecord {
+        if (transactionDao.getById(transactionId) == null) {
+            throw LedgerException("账目不存在，无法添加凭证")
+        }
+        val saved = receiptStore.saveFromUri(transactionId, uri)
+        val entity = ReceiptEntity(
+            transactionId = transactionId,
+            fileName = saved.fileName,
+            mimeType = saved.mimeType,
+            sizeBytes = saved.sizeBytes,
+            createdMs = System.currentTimeMillis()
+        )
+        val id = try {
+            receiptDao.insert(entity)
+        } catch (e: Exception) {
+            runCatching { receiptStore.delete(transactionId, saved.fileName) }
+            throw e
+        }
+        return entity.copy(id = id).toRecord()
+    }
+
+    suspend fun removeReceipt(receipt: ReceiptRecord) {
+        if (receiptDao.deleteById(receipt.id) == 0) {
+            throw LedgerException("凭证不存在，可能已被删除")
+        }
+        runCatching { receiptStore.delete(receipt.transactionId, receipt.fileName) }
+    }
 
     // ---- 月度预算 ----
 
@@ -312,53 +360,94 @@ class LedgerRepository(
             },
             assets = assetDao.getAllOnce().map {
                 BackupAsset(it.id, it.label, it.amountCents, it.note, it.createdMs, it.updatedMs, it.kind)
+            },
+            receipts = receiptDao.getAllOnce().map {
+                BackupReceipt(
+                    id = it.id,
+                    transactionId = it.transactionId,
+                    fileName = it.fileName,
+                    mimeType = it.mimeType,
+                    sizeBytes = it.sizeBytes,
+                    createdMs = it.createdMs,
+                    bytesBase64 = Base64.getEncoder().encodeToString(
+                        receiptStore.readBytes(it.transactionId, it.fileName)
+                    )
+                )
             }
         )
     }
 
-    /** 覆盖式恢复；在同一事务内清空并重建全部表，失败自动回滚。 */
+    /** 覆盖式恢复；图片先落盘，元数据与其余表在同一事务内清空重建，失败清理已写图片。 */
     suspend fun importBackup(data: BackupData) {
-        db.withTransaction {
-            transactionDao.deleteAll()
-            budgetDao.deleteAll()
-            assetDao.deleteAll()
-            categoryDao.deleteAll()
-            categoryDao.insertAll(
-                data.categories.map {
-                    CategoryEntity(it.id, it.type, it.name, it.builtin, it.sortOrder)
-                }
-            )
-            transactionDao.insertAll(
-                data.transactions.map {
-                    TransactionEntity(
-                        id = it.id,
-                        type = it.type,
-                        amountCents = it.amountCents,
-                        categoryId = it.categoryId,
-                        note = it.note,
-                        dateEpochDay = it.dateEpochDay,
-                        createdMs = it.createdMs
-                    )
-                }
-            )
-            budgetDao.insertAll(
-                data.budgets.map {
-                    BudgetEntity(it.year, it.month, it.type, it.amountCents)
-                }
-            )
-            assetDao.insertAll(
-                data.assets.map {
-                    AssetEntity(
-                        id = it.id,
-                        kind = it.kind,
-                        label = it.label,
-                        amountCents = it.amountCents,
-                        note = it.note,
-                        createdMs = it.createdMs,
-                        updatedMs = it.updatedMs
-                    )
-                }
-            )
+        val written = mutableListOf<Pair<Long, String>>()
+        try {
+            receiptStore.deleteAll()
+            data.receipts.forEach { receipt ->
+                val bytes = runCatching { Base64.getDecoder().decode(receipt.bytesBase64) }
+                    .getOrElse { throw LedgerException("凭证图片内容损坏") }
+                receiptStore.saveBytes(receipt.transactionId, receipt.fileName, bytes)
+                written += receipt.transactionId to receipt.fileName
+            }
+            db.withTransaction {
+                transactionDao.deleteAll()
+                budgetDao.deleteAll()
+                assetDao.deleteAll()
+                receiptDao.deleteAll()
+                categoryDao.deleteAll()
+                categoryDao.insertAll(
+                    data.categories.map {
+                        CategoryEntity(it.id, it.type, it.name, it.builtin, it.sortOrder)
+                    }
+                )
+                transactionDao.insertAll(
+                    data.transactions.map {
+                        TransactionEntity(
+                            id = it.id,
+                            type = it.type,
+                            amountCents = it.amountCents,
+                            categoryId = it.categoryId,
+                            note = it.note,
+                            dateEpochDay = it.dateEpochDay,
+                            createdMs = it.createdMs
+                        )
+                    }
+                )
+                budgetDao.insertAll(
+                    data.budgets.map {
+                        BudgetEntity(it.year, it.month, it.type, it.amountCents)
+                    }
+                )
+                assetDao.insertAll(
+                    data.assets.map {
+                        AssetEntity(
+                            id = it.id,
+                            kind = it.kind,
+                            label = it.label,
+                            amountCents = it.amountCents,
+                            note = it.note,
+                            createdMs = it.createdMs,
+                            updatedMs = it.updatedMs
+                        )
+                    }
+                )
+                receiptDao.insertAll(
+                    data.receipts.map {
+                        ReceiptEntity(
+                            id = it.id,
+                            transactionId = it.transactionId,
+                            fileName = it.fileName,
+                            mimeType = it.mimeType,
+                            sizeBytes = it.sizeBytes,
+                            createdMs = it.createdMs
+                        )
+                    }
+                )
+            }
+        } catch (e: Exception) {
+            written.forEach { (transactionId, fileName) ->
+                runCatching { receiptStore.delete(transactionId, fileName) }
+            }
+            throw e
         }
     }
 
@@ -407,6 +496,15 @@ private fun CategoryEntity.toRecord(): CategoryRecord = CategoryRecord(
     type = TxType.fromCode(type) ?: TxType.EXPENSE,
     name = name,
     builtin = builtin
+)
+
+private fun ReceiptEntity.toRecord(): ReceiptRecord = ReceiptRecord(
+    id = id,
+    transactionId = transactionId,
+    fileName = fileName,
+    mimeType = mimeType,
+    sizeBytes = sizeBytes,
+    createdMs = createdMs
 )
 
 private fun AssetEntity.toRecord(): AssetRecord = AssetRecord(

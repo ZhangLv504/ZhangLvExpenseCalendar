@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
         val voiceSettings = container.voiceSettings
         val voiceDraftHolder = container.voiceDraftHolder
         val voiceExpenseService = container.voiceExpenseService
+        val receiptStore = container.receiptStore
 
         setContent {
             val themeStyle by settings.themeStyle.collectAsStateWithLifecycle()
@@ -88,6 +89,7 @@ class MainActivity : ComponentActivity() {
                         val recordId = entry.arguments?.getLong("recordId") ?: NEW_RECORD_ID
                         EditScreen(
                             repository = repository,
+                            receiptStore = receiptStore,
                             recordId = recordId,
                             onBack = { navController.popBackStack() },
                             voiceSettings = voiceSettings,

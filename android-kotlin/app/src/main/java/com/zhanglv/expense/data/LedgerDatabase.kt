@@ -12,9 +12,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TransactionEntity::class,
         CategoryEntity::class,
         BudgetEntity::class,
-        AssetEntity::class
+        AssetEntity::class,
+        ReceiptEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class LedgerDatabase : RoomDatabase() {
@@ -26,6 +27,8 @@ abstract class LedgerDatabase : RoomDatabase() {
     abstract fun budgetDao(): BudgetDao
 
     abstract fun assetDao(): AssetDao
+
+    abstract fun receiptDao(): ReceiptDao
 
     companion object {
         /** 新账本库文件名；与任何历史文件无关，本应用只读写这一个库。 */
@@ -46,6 +49,25 @@ abstract class LedgerDatabase : RoomDatabase() {
             }
         }
 
+        /** v3 → v4：新增账目凭证图片元数据表，不触碰既有账目数据。 */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `tx_attachments` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`transaction_id` INTEGER NOT NULL, " +
+                        "`file_name` TEXT NOT NULL, " +
+                        "`mime_type` TEXT NOT NULL, " +
+                        "`size_bytes` INTEGER NOT NULL, " +
+                        "`created_ms` INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_tx_attachments_transaction_id` " +
+                        "ON `tx_attachments` (`transaction_id`)"
+                )
+            }
+        }
+
         private val BUILTIN_EXPENSE = listOf(
             "餐饮", "交通", "购物", "居住", "娱乐", "医疗", "教育", "人情", "其他"
         )
@@ -55,7 +77,7 @@ abstract class LedgerDatabase : RoomDatabase() {
 
         fun build(context: Context): LedgerDatabase =
             Room.databaseBuilder(context, LedgerDatabase::class.java, DB_NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)

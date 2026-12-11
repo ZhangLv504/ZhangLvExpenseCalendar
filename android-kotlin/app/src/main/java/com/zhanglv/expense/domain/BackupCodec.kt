@@ -3,22 +3,25 @@ package com.zhanglv.expense.domain
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
+import java.util.Base64
 
 /**
- * 备份编解码（当前 schema=3，generator=kotlin）。
- * schema=2 增加私密资产，schema=3 增加私密记录类型（资产/负债）；
- * 读取时兼容 schema=1（无私密数据）与 schema=2（全部视为资产）。
+ * 备份编解码（当前 schema=4，generator=kotlin）。
+ * schema=2 增加私密资产，schema=3 增加私密记录类型（资产/负债），schema=4 增加账目凭证图片；
+ * 读取时兼容 schema=1（无私密数据）、schema=2（全部视为资产）与 schema=3（无凭证图片）。
  * 严格校验：格式标识、版本、字段范围、引用关系任一不合法即整体失败，不产生部分导入。
  */
 object BackupCodec {
 
     const val FORMAT = "zhanglv-expense-backup"
-    const val SCHEMA = 3
+    const val SCHEMA = 4
     private const val MIN_SCHEMA = 1
     const val GENERATOR = "kotlin"
 
     private val MIN_DAY = LocalDate.of(1900, 1, 1).toEpochDay()
     private val MAX_DAY = LocalDate.of(2200, 12, 31).toEpochDay()
+    private val RECEIPT_FILE_NAME = Regex("""[a-f0-9-]{36}\.jpg""")
+    private const val MAX_RECEIPT_BYTES = 8L * 1024L * 1024L
 
     fun build(data: BackupData, exportedAt: Long = System.currentTimeMillis()): String {
         val root = JSONObject()
@@ -82,6 +85,21 @@ object BackupCodec {
             )
         }
         root.put("assets", assets)
+
+        val receipts = JSONArray()
+        data.receipts.forEach { item ->
+            receipts.put(
+                JSONObject()
+                    .put("id", item.id)
+                    .put("transactionId", item.transactionId)
+                    .put("fileName", item.fileName)
+                    .put("mimeType", item.mimeType)
+                    .put("sizeBytes", item.sizeBytes)
+                    .put("createdMs", item.createdMs)
+                    .put("bytesBase64", item.bytesBase64)
+            )
+        }
+        root.put("receipts", receipts)
 
         return root.toString()
     }
@@ -205,7 +223,42 @@ object BackupCodec {
             }
         }
 
-        return BackupData(categories, transactions, budgets, assets)
+        val receipts = mutableListOf<BackupReceipt>()
+        val receiptArray = if (schema >= 4) {
+            root.optJSONArray("receipts") ?: fail("缺少凭证图片数据")
+        } else {
+            null
+        }
+        if (receiptArray != null) {
+            val receiptIds = mutableSetOf<Long>()
+            for (index in 0 until receiptArray.length()) {
+                val item = receiptArray.optJSONObject(index) ?: fail("凭证图片记录格式错误")
+                val id = longValue(item, "id", "凭证 id")
+                if (id <= 0 || !receiptIds.add(id)) fail("凭证 id 不合法或重复")
+                val transactionId = longValue(item, "transactionId", "凭证所属账目")
+                if (transactionId !in transactionIds) fail("凭证引用了不存在的账目")
+                val fileName = item.optString("fileName")
+                if (!RECEIPT_FILE_NAME.matches(fileName)) fail("凭证文件名不合法")
+                val mimeType = item.optString("mimeType")
+                if (mimeType != "image/jpeg") fail("凭证图片类型不受支持")
+                val sizeBytes = longValue(item, "sizeBytes", "凭证图片大小")
+                if (sizeBytes <= 0 || sizeBytes > MAX_RECEIPT_BYTES) fail("凭证图片大小不合法")
+                val createdMs = longValue(item, "createdMs", "凭证创建时间")
+                if (createdMs <= 0) fail("凭证创建时间不合法")
+                val encoded = item.optString("bytesBase64")
+                if (encoded.isEmpty()) fail("凭证图片内容缺失")
+                val decoded = runCatching { Base64.getDecoder().decode(encoded) }
+                    .getOrElse { fail("凭证图片内容损坏") }
+                if (decoded.isEmpty() || decoded.size.toLong() != sizeBytes) {
+                    fail("凭证图片内容与大小不一致")
+                }
+                receipts += BackupReceipt(
+                    id, transactionId, fileName, mimeType, sizeBytes, createdMs, encoded
+                )
+            }
+        }
+
+        return BackupData(categories, transactions, budgets, assets, receipts)
     }
 
     private fun fail(message: String): Nothing = throw LedgerException("备份文件无效：$message")

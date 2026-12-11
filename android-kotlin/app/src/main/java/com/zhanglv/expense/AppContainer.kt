@@ -4,6 +4,7 @@ import android.content.Context
 import com.zhanglv.expense.data.AppSettings
 import com.zhanglv.expense.data.LedgerDatabase
 import com.zhanglv.expense.data.LedgerRepository
+import com.zhanglv.expense.data.ReceiptStore
 import com.zhanglv.expense.data.VoiceSettings
 import com.zhanglv.expense.speech.SenseVoiceTranscriber
 import com.zhanglv.expense.speech.VoiceExpenseService
@@ -19,12 +20,15 @@ class AppContainer(context: Context) {
         SenseVoiceTranscriber(context.applicationContext.assets)::transcribe
     )
     val database: LedgerDatabase = LedgerDatabase.build(context.applicationContext)
+    val receiptStore = ReceiptStore(context.applicationContext)
 
     val repository: LedgerRepository = LedgerRepository(
         db = database,
         categoryDao = database.categoryDao(),
         transactionDao = database.transactionDao(),
         budgetDao = database.budgetDao(),
-        assetDao = database.assetDao()
+        assetDao = database.assetDao(),
+        receiptDao = database.receiptDao(),
+        receiptStore = receiptStore
     )
 }

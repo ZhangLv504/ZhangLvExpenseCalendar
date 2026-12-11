@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zhanglv.expense.data.LedgerRepository
+import com.zhanglv.expense.data.ReceiptStore
 import com.zhanglv.expense.data.VoiceSettings
 import com.zhanglv.expense.domain.DateUtil
 import com.zhanglv.expense.domain.TxType
@@ -78,6 +79,7 @@ import java.time.ZoneOffset
 @Composable
 fun EditScreen(
     repository: LedgerRepository,
+    receiptStore: ReceiptStore,
     recordId: Long,
     onBack: () -> Unit,
     voiceSettings: VoiceSettings? = null,
@@ -302,6 +304,17 @@ fun EditScreen(
                     label = "备注（可选）",
                     minLines = 2
                 )
+
+                if (state.isEditing && state.recordId > 0) {
+                    ReceiptAttachmentsSection(
+                        transactionId = state.recordId,
+                        receipts = state.receipts,
+                        receiptStore = receiptStore,
+                        error = state.receiptError,
+                        onAdd = viewModel::addReceipt,
+                        onRemove = viewModel::removeReceipt
+                    )
+                }
 
                 if (state.error != null) {
                     Text(

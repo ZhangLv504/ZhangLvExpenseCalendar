@@ -1,11 +1,13 @@
 package com.zhanglv.expense.ui.edit
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.zhanglv.expense.data.LedgerRepository
 import com.zhanglv.expense.domain.CategoryRecord
 import com.zhanglv.expense.domain.Money
+import com.zhanglv.expense.domain.ReceiptRecord
 import com.zhanglv.expense.domain.TxType
 import com.zhanglv.expense.domain.VoiceDraft
 import kotlinx.coroutines.CancellationException
@@ -31,6 +33,8 @@ data class EditUiState(
     val categories: List<CategoryRecord> = emptyList(),
     val selectedCategoryId: Long? = null,
     val voiceHint: String? = null,
+    val receipts: List<ReceiptRecord> = emptyList(),
+    val receiptError: String? = null,
     val error: String? = null,
     val saving: Boolean = false,
     val finished: Boolean = false
@@ -108,6 +112,41 @@ class EditViewModel(
 
     fun selectCategory(id: Long) {
         _state.update { it.copy(selectedCategoryId = id, error = null) }
+    }
+
+    fun addReceipt(uri: Uri) {
+        val transactionId = _state.value.recordId
+        if (transactionId <= 0 || !_state.value.isEditing) return
+        viewModelScope.launch {
+            try {
+                repository.addReceipt(transactionId, uri)
+                refreshReceipts(transactionId)
+                _state.update { it.copy(receiptError = null) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(receiptError = e.message ?: "添加凭证图片失败") }
+            }
+        }
+    }
+
+    fun removeReceipt(receipt: ReceiptRecord) {
+        viewModelScope.launch {
+            try {
+                repository.removeReceipt(receipt)
+                refreshReceipts(receipt.transactionId)
+                _state.update { it.copy(receiptError = null) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(receiptError = e.message ?: "删除凭证图片失败") }
+            }
+        }
+    }
+
+    private suspend fun refreshReceipts(transactionId: Long) {
+        val receipts = repository.getReceiptsOnce(transactionId)
+        _state.update { it.copy(receipts = receipts) }
     }
 
     fun save() {
@@ -191,6 +230,7 @@ class EditViewModel(
                     )
                 }
                 observeCategories(record.type)
+                refreshReceipts(id)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

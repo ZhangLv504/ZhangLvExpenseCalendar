@@ -7,9 +7,9 @@
 
 | 项         | 当前值                                                       |
 | ---------- | ------------------------------------------------------------ |
-| 当前里程碑 | **K18 — 已交付**（普通话端侧转写，支持标点与数字规范化） |
-| 当前版本   | `android-kotlin` `1.17.0`（versionCode 33，正式签名）；Qt 侧 `1.0.6` 存档于 `archive/qt` |
-| 下一步动作 | 真机分别复验断网录音和多笔拆分、联网复杂账目解析及用量记录。真机操作遵守第 1.1 节 |
+| 当前里程碑 | **K19 — 已交付**（账目凭证图片：保存后从已有账目添加，随加密备份导出） |
+| 当前版本   | `android-kotlin` `1.18.0`（versionCode 34，正式签名）；Qt 侧 `1.0.6` 存档于 `archive/qt` |
+| 下一步动作 | 真机复验凭证图片添加/删除/备份恢复，并继续复验 K18 断网/联网语音链路。真机操作遵守第 1.1 节 |
 
 ## 1. 环境契约（锁定）
 
@@ -78,6 +78,7 @@
 | K16    | 同段语音及文字识别多笔账目，支持逐笔编辑、移除和事务化批量保存 | 已交付（1.15.0） |
 | K17    | 识别路径提示、转写和大模型分项用量与预估费用、最近 100 次本地记录 | 已交付（1.16.0） |
 | K18    | 内置 SenseVoiceSmall INT8，普通话离线转写，复杂账目按配置调用大模型 | 已交付（1.17.0） |
+| K19    | 账目凭证图片（保存后从已有账目添加，Room v4 / 备份 schema=4，图片仅存本机） | 已交付（1.18.0） |
 
 #### 新路线设计决策（已锁定）
 
@@ -105,11 +106,12 @@
   - K16 = `1.15.0`（versionCode 31）
   - K17 = `1.16.0`（versionCode 32）
   - K18 = `1.17.0`（versionCode 33）
+  - K19 = `1.18.0`（versionCode 34）
   - 版本号在 `android-kotlin/app/build.gradle.kts` 的 `versionCode` / `versionName` 修改，构建命令 `gradlew.bat :app:assembleRelease`（签名自动取自 `signing/`）。
 - **仓库分支约定（2026-12-05 起）**：
   - `main`：**已清空**，不再存放任何代码（提交 `b7eb774`）。
   - `archive/qt`：Qt 版完整存档，停在最后一个 Qt 提交 `0a727b1`（1.0.6 / versionCode 14）。
-  - `feat/kotlin-k<N>`：Kotlin 新架构各阶段分支。K6–K14 位于 `feat/kotlin-theme`，K15–K18 使用各自的阶段分支。
+  - `feat/kotlin-k<N>`：Kotlin 新架构各阶段分支。K6–K14 位于 `feat/kotlin-theme`，K15–K19 使用各自的阶段分支。
   - 后续每个 K 阶段从上一阶段分支新建 `feat/kotlin-k<N>`，推该分支，不直接推 `main`。
 
 #### K0 验收（1.1.0 / versionCode 15）
@@ -534,6 +536,14 @@ ZhangLvExpense/
 
 ## 4. 验收结果
 
+### 4.K19 / 1.18.0
+
+- 构建命令：`cd android-kotlin && ./gradlew.bat :app:testDebugUnitTest :app:assembleRelease`。75 项 JVM 测试通过，0 失败、0 跳过；覆盖备份 schema=4 凭证图片往返、旧备份兼容与既有语音/账务测试。
+- Room 从 v3 迁移到 v4，新增 `tx_attachments` 表与 `MIGRATION_3_4`；备份 schema 升为 4，兼容 schema=1/2/3。凭证图片以 JPEG 形式复制到应用私有 `files/receipts/`，Room 只存元数据，不长期保存相册 `content://` URI。
+- 交互：新建账目不显示凭证区；保存后从明细进入已有账目才显示“凭证图片”，支持添加、缩略图、删除。删除账目时清理附件记录与本地文件；恢复备份时先落盘图片再在单事务内重建数据表，失败清理已写文件。
+- 正式包 `dist/zhanglv-expense-1.18.0-universal-release.apk`，versionCode 34，四 ABI，211,570,905 字节。SHA-256 为 `74079c99d15e46f8c05aecbcacb568a1ee7185e17ca4fdf984c5596ec9e4fc68`。v2/v3 签名校验通过，证书 SHA-256 `533e05f46ca8969eb648d06973ebb1cbf4354fb122c54d9f7a3aea64ea911ee2`，与 1.17.0 一致。
+- 模拟器与真机未执行凭证图片手工验收；建议复验：新建账目无附件区 → 保存后从明细进入添加图片 → 删除图片 → 删除账目清理文件 → 加密备份导出/恢复后图片仍在。
+
 ### 4.K18 / 1.17.0
 
 - 在仓库根目录运行 `./scripts/prepare-sensevoice.ps1`，再在 `android-kotlin/` 执行 `gradlew.bat --offline --no-daemon :app:testDebugUnitTest :app:assembleRelease`。74 项 JVM 测试通过，覆盖无 Key 的本地拆分、旧版云端用量读写、复杂文本的模拟大模型接口和重试计费。
@@ -859,6 +869,7 @@ ZhangLvExpense/
 
 ## 5. 变更日志
 
+- **K19 / 1.18.0（2026-12-11）**：新增账目凭证图片。新建账目不显示附件区，保存后从明细进入已有账目添加；Room v4 新增 `tx_attachments`，备份 schema=4 可随加密备份导出图片并兼容旧版。图片经 SAF 选择后压缩存入应用私有目录，删除账目时级联清理。75 项 JVM 单测通过；正式签名包 `dist/zhanglv-expense-1.18.0-universal-release.apk`（versionCode 34，v2/v3，可覆盖 1.17.0）；模拟器与真机未验证。
 - **K18 / 1.17.0（2026-12-11）**：内置普通话端侧转写和标点，复杂账目仍可交给云端大模型。74 项 JVM 测试通过，模拟器通过覆盖安装与普通话 M4A 多笔解析。
 - **K17 / 1.16.0（2026-12-10）**：显示实际解析渠道，识别结束后分项展示并记录语音转写与大模型用量、预估费用。74 项 JVM 单测通过，正式包通过模拟器覆盖安装和用量入口走查。
 - **K16 / 1.15.0（2026-12-10）**：一次语音或文字输入可生成多笔账单，确认页支持逐笔修改和移除，整批通过 Room 事务保存。正式签名包 versionCode 31，68 项 JVM 测试通过，同代码调试包通过模拟器文字速记保存和取消验收。

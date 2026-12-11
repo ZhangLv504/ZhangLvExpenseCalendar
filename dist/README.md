@@ -35,6 +35,7 @@ APK 不入库，仅在本机 `dist/` 保留备份。本文件记录每个交付�
 | 1.15.0 | 31 | universal（arm64-v8a / armeabi-v7a / x86 / x86_64） | `zhanglv-expense-1.15.0-universal-release.apk` | `3a41f3aacd81d0c8d0dc6f44018d1fd695a7d2d23d2a191ef1039022b22c205b` | `v1.15.0` | K16：多笔语音及文字记账，逐笔核对、编辑、移除和批量保存。正式签名 v2/v3，证书与 1.14.0 一致。68 项 JVM 单测通过，同代码调试包通过模拟器文字速记验收，真机录音与云端拆分待验收。 |
 | 1.16.0 | 32 | universal（arm64-v8a / armeabi-v7a / x86 / x86_64） | `zhanglv-expense-1.16.0-universal-release.apk` | `fcaf72f32f2716bb09e64078852d7b65836a4df6d0541fb500472e9482cd40ae` | `v1.16.0` | K17：本地与大模型解析提示、转写及大模型分项用量和费用。正式签名 v2/v3，证书与 1.15.0 一致。74 项 JVM 测试通过，模拟器覆盖升级和用量记录入口通过，真机真实云端计费待验收。 |
 | 1.17.0 | 33 | universal（arm64-v8a / armeabi-v7a / x86 / x86_64） | `zhanglv-expense-1.17.0-universal-release.apk` | `86f3cda580538fbf1f6470798036083ff26fe66801f35107b5cc1f7526687ddf` | `v1.17.0` | K18：内置 SenseVoiceSmall INT8 普通话离线转写，约 211.6 MB。v2/v3 正式签名，覆盖 1.16.0 验证通过。74 项 JVM 测试通过，模拟器验证 M4A 多笔本地解析，真机待验收。 |
+| 1.18.0 | 34 | universal（arm64-v8a / armeabi-v7a / x86 / x86_64） | `zhanglv-expense-1.18.0-universal-release.apk` | `74079c99d15e46f8c05aecbcacb568a1ee7185e17ca4fdf984c5596ec9e4fc68` | `v1.18.0` | K19：账目凭证图片。新建账目不显示附件区，保存后从明细进入已有账目添加；Room v4 + schema=4 备份兼容旧版，图片仅存本机并随加密备份导出。v2/v3 正式签名，可覆盖 1.17.0。75 项 JVM 测试通过，模拟器与真机未验证。 |
 
 > **架构分界**：1.1.0 起为 Kotlin + Jetpack Compose + Room 原生实现，Qt 版冻结在 1.0.6。
 > 新架构不读取旧 Qt 账本文件；旧版 JSON 备份的导入在 K5 以临时迁移器提供，导入完成后可移除。

@@ -41,10 +41,23 @@ data class BackupAsset(
     val kind: Int = 0
 )
 
+/** 备份文件中的账目凭证图片（schema>=4），bytesBase64 为压缩后的 JPEG 内容。 */
+data class BackupReceipt(
+    val id: Long,
+    val transactionId: Long,
+    val fileName: String,
+    val mimeType: String,
+    val sizeBytes: Long,
+    val createdMs: Long,
+    val bytesBase64: String
+)
+
 data class BackupData(
     val categories: List<BackupCategory>,
     val transactions: List<BackupTransaction>,
     val budgets: List<BackupBudget>,
     /** 旧版（schema=1）备份没有资产数据，解析时为空列表。 */
-    val assets: List<BackupAsset> = emptyList()
+    val assets: List<BackupAsset> = emptyList(),
+    /** 旧版（schema<4）备份没有凭证图片，解析时为空列表。 */
+    val receipts: List<BackupReceipt> = emptyList()
 )
